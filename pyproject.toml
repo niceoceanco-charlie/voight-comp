@@ -41,3 +41,8 @@ allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["voight_comp"]
+
+[tool.pytest.ini_options]
+# Find the voight_comp package from the repo folder, however pytest is started.
+pythonpath = ["."]
+testpaths = ["tests"]
