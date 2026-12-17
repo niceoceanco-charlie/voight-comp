@@ -957,8 +957,8 @@
       "held_out": "compare-models-20261217T064442-mpjj.json"
     },
     "cost_usd": 0.3404,
-    "decision": "revert",
-    "why": "Working didn't go up: 1.80 to 1.80 (round 10).",
+    "decision": "baseline",
+    "why": "Re-baseline on all 8 episodes (5 working, 3 held out). Round 10 used 7, so the two can't be compared. The loop first said revert; corrected by hand on Dec 17 after decide() learned to compare only the same transcripts.",
     "trust": {
       "rounds": []
     },

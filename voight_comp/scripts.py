@@ -62,12 +62,18 @@ def _vectorizer(**kw):
                            preprocessor=lambda s: TOKEN.sub(" ", s.lower()), **kw)
 
 
+# A whole line in brackets is a header the tool or a fetch added ('[Show, "Title", 2026-01-05, from https://...]'),
+# not something anyone said. So is a bare web address.
+HEADER = re.compile(r"^\[[^\]]*\]$|https?://|^www\.", re.I)
+
+
 def _sentences(text: str) -> list[tuple[str, str]]:
-    """(speaker, sentence) for participant speech. Lines without a speaker count as the participant's."""
+    """(speaker, sentence) for participant speech. Lines without a speaker count as the participant's. Header lines
+    and questions are left out: a question is the asker's, not a finding."""
     out = []
     for line in text.splitlines():
         line = line.strip()
-        if not line:
+        if not line or HEADER.search(line):
             continue
         m = re.match(r"^([^:\n]{1,40}):\s+(.*)$", line)
         speaker, body = (m.group(1).strip(), m.group(2)) if m else ("", line)
@@ -75,7 +81,7 @@ def _sentences(text: str) -> list[tuple[str, str]]:
             continue
         body = re.sub(r"^\[\d\d:\d\d\]\s*", "", body)
         for s in re.split(r"(?<=[.!?])\s+", body):
-            if 6 <= len(s.split()) <= 60:
+            if 6 <= len(s.split()) <= 60 and not s.rstrip().endswith("?"):
                 out.append((speaker, s.strip()))
     return out
 
@@ -257,40 +263,98 @@ def _details(quotes: list[str], k: int = 3) -> list[str]:
     return found[:k]
 
 
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z][a-z'-]*", TOKEN.sub(" ", text.lower().replace("\u2019", "'")))
+
+
+def _shared_phrase(quotes: list[str]) -> tuple[str, int]:
+    """The two- or three-word phrase the most quotes say, word for word ("ghost jobs", "hiring manager"). It must
+    start and end on a real word, not filler, and two or more quotes must say it. ("", 0) when none does."""
+    stop = set(_stop_words())
+    seen: dict[str, set[int]] = {}
+    for i, q in enumerate(quotes):
+        ws = _words(q)
+        for n in (2, 3):
+            for j in range(len(ws) - n + 1):
+                g = ws[j:j + n]
+                if g[0] in stop or g[-1] in stop or len(g[0]) < 3 or len(g[-1]) < 3:
+                    continue
+                seen.setdefault(" ".join(g), set()).add(i)
+    best = max(seen.items(), key=lambda kv: (len(kv[1]), len(kv[0].split())), default=("", set()))
+    return (best[0], len(best[1])) if len(best[1]) >= 2 else ("", 0)
+
+
+def _tone(quotes: list[str]) -> tuple[str, int, int]:
+    """How people sound about a theme: (word, negative count, positive count)."""
+    # Score each clause, not the whole quote: "the process was fine, but being ghosted hurt" is a complaint, and
+    # the whole sentence averages out to neutral.
+    neg = pos = 0
+    for q in quotes:
+        cs = [sentiment(c)[1] for c in re.split(r",\s*|;\s*|(?<=[.!?])\s+", q) if len(c.split()) >= 3] or [sentiment(q)[1]]
+        if min(cs) <= -0.3:
+            neg += 1
+        elif max(cs) >= 0.5:
+            pos += 1
+    if neg > pos and neg * 2 >= len(quotes):
+        return "a problem", neg, pos
+    if neg > pos:
+        return "a problem for some", neg, pos
+    if pos > neg and pos * 2 >= len(quotes):
+        return "working", neg, pos
+    if neg and pos:
+        return "split", neg, pos
+    return "mentioned without strong feeling", neg, pos
+
+
+def _dedupe(members: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+    out, seen = [], set()
+    for h in members:
+        key = " ".join(_words(h[2]))
+        if key and key not in seen:
+            seen.add(key)
+            out.append(h)
+    return out
+
+
 def synthesize(user: str, glossary=None) -> dict:
     """Themes by topic, not by shared words. Your glossary terms are the topics: every term two or more quotes
     use becomes a theme. Quotes no term covers are grouped by shared words, as before. Contact lines (a phone
     number, "reach me at...") are left out. Each opportunity answers the theme's most strongly felt line."""
     hl = [(m.group(1), m.group(2), m.group(5)) for m in QUOTE_LINE.finditer(user.split("HIGHLIGHTS", 1)[-1])]
+    hl = _dedupe([h for h in hl if not HEADER.search(h[2])])
     if not hl:
         return {"themes": [], "insights": [], "opportunities": []}
     entries = [g if isinstance(g, dict) else {"term": g, "aliases": []} for g in (glossary or [])]
     usable = [h for h in hl if not (CONTACT.search(h[2]) and sentiment(h[2])[0] != "negative")]
-    n = len({src for _, src, _ in hl})
+    # Count transcripts from the summaries list when it's there: a transcript with no highlights still counts.
+    summary_part = user.split("TRANSCRIPT SUMMARIES", 1)[-1].split("HIGHLIGHTS", 1)[0] if "TRANSCRIPT SUMMARIES" in user else ""
+    n = max(len({src for _, src, _ in hl}), len(re.findall(r"^- [^:\n]+:", summary_part, re.M)))
 
-    groups: list[tuple] = []  # (name, description, members, named by its own line)
+    groups: list[tuple] = []  # (name, description, members)
     left = list(usable)
     by_count = sorted(entries, key=lambda e: -sum(_mentions(e, q) for _, _, q in usable))
     for e in by_count:
-        members = [h for h in usable if _mentions(e, h[2])]
+        members = [h for h in left if _mentions(e, h[2])]
         if len(members) < 2:
             continue
         also = f" (or {', '.join(e['aliases'])})" if e["aliases"] else ""
-        groups.append((e["term"][0].upper() + e["term"][1:], f"Quotes that mention {e['term']}{also}.", members, False))
+        groups.append((e["term"][0].upper() + e["term"][1:], f"Quotes that mention {e['term']}{also}.", members))
         left = [h for h in left if h not in members]
     if len(groups) < 6 and len(left) >= 4:
-        for top_words, members in _word_clusters(left)[: 6 - len(groups)]:
-            # No glossary term covers these, so name the group by its most strongly felt line, not by words
-            # that happen to co-occur ("Read review and hope" said nothing).
-            line, feel = _sharpest([q for _, _, q in members], max_words=8)
-            line = line.rstrip(".")
-            if abs(feel) < 0.1:  # a flat line (a job title, a date) is not a theme worth naming
+        for _, members in _word_clusters(left):
+            if len(groups) >= 6:
+                break
+            # No glossary term covers these. Name the group by a phrase two or more of its quotes say word for word.
+            # With no such phrase the group is a bag of shared words, not a theme, so it's left out.
+            phrase, k = _shared_phrase([q for _, _, q in members])
+            if not phrase:
                 continue
-            groups.append((line[0].upper() + line[1:], f"Quotes that share the words: {', '.join(top_words)}.", members,
-                           True))
+            # Keep only the quotes that say it, so every quote in the theme is about the theme.
+            members = [h for h in members if phrase in " ".join(_words(h[2]))]
+            groups.append((phrase[0].upper() + phrase[1:], f'Quotes where people say "{phrase}".', members))
 
     themes, insights, opps, used_lines = [], [], [], set()
-    for name, description, members, by_line in groups[:6]:
+    for name, description, members in groups[:6]:
         ids = [h for h, _, _ in members]
         quotes = [q for _, _, q in members]
         sources = sorted({src for _, src, _ in members})
@@ -298,23 +362,32 @@ def synthesize(user: str, glossary=None) -> dict:
         line, feel = _sharpest([q for q in quotes if not any(u in q for u in used_lines)] or quotes)
         used_lines.add(line.rstrip("."))
         details = _details(quotes)
+        tone, neg, pos = _tone(quotes)
+        topic = name if name[:2].isupper() else name[0].lower() + name[1:]
         themes.append({"name": name, "description": f"{description} In {len(sources)} of {n} transcripts.",
                        "highlight_ids": ids})
-        statement = f"{name} comes up in {len(sources)} of {n} transcripts"
-        statement += (f", with specifics like {', '.join(details)}" if details else "")
-        if by_line:
-            others = [q for q in quotes if line.rstrip(".") not in q]
-            statement += f". Said alongside: \"{_sharpest(others, 12)[0]}\"" if others else "."
+        if tone == "a problem":
+            statement = (f"People describe {topic} as a problem: {neg} of the {len(quotes)} quotes about it "
+                         f"{'is a complaint' if neg == 1 else 'are complaints'}")
+        elif tone == "a problem for some":
+            statement = (f"Some people describe {topic} as a problem: {neg} of the {len(quotes)} quotes about it "
+                         f"{'is a complaint' if neg == 1 else 'are complaints'}")
+        elif tone == "working":
+            statement = (f"People say {topic} works for them: {pos} of the {len(quotes)} quotes about it "
+                         f"{'is' if pos == 1 else 'are'} positive")
+        elif tone == "split":
+            statement = f"People are split on {topic}: {neg} quotes negative, {pos} positive"
         else:
-            statement += f". The sharpest line: \"{line}\""
+            statement = f"People bring up {topic} without strong feeling either way"
+        statement += f", with specifics like {', '.join(details)}" if details else ""
+        statement += f". The sharpest line: \"{line}\""
+        reach = ("several transcripts, so it is a pattern" if len(sources) >= 3 else
+                 "two transcripts, so it may be a pattern" if len(sources) == 2 else "one transcript, so it is one person's view")
         insights.append({"statement": statement,
-                         "why_it_matters": "Found by rules, not interpreted: no model was used.",
+                         "why_it_matters": f"It comes from {reach}. Read by rules, not a model: check the quotes.",
                          "confidence": "high" if len(sources) >= 3 else "medium" if len(sources) == 2 else "low",
                          "theme": name, "highlight_ids": ids[:6]})
-        topic = name if name[:2].isupper() else name[0].lower() + name[1:]
-        if by_line:
-            hmw = f"How might we respond when people say \"{line}\"?"
-        elif feel < -0.05:
+        if feel < -0.05:
             hmw = f"How might we change {topic} so people stop saying \"{line}\"?"
         elif feel > 0.3:
             hmw = f"How might we do more of what works in {topic}, like \"{line}\"?"

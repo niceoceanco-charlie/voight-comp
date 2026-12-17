@@ -174,12 +174,20 @@ def _headline(scores: dict, spec: str) -> float | None:
     return s.get("judge_average")
 
 
+def _same_split(a: dict, b: dict) -> bool:
+    """Two rounds can only be compared on the same transcripts. Rounds that saved their transcript ids compare
+    those; older rounds compare how many were in each split."""
+    if a.get("working_ids") and b.get("working_ids"):
+        return a["working_ids"] == b["working_ids"] and a.get("held_out_ids") == b.get("held_out_ids")
+    return a.get("n_working") == b.get("n_working") and a.get("n_held_out") == b.get("n_held_out")
+
+
 def decide(new: dict, board: list[dict], spec: str, tolerance: float) -> tuple[str, str]:
     """keep / revert / baseline, against the last kept round graded by the same frozen judge."""
     same = [r for r in board if r["judge_fingerprint"] == new["judge_fingerprint"] and r["decision"] in
-            ("keep", "baseline") and r.get("testset") == new.get("testset")]
+            ("keep", "baseline") and r.get("testset") == new.get("testset") and _same_split(r, new)]
     if not same:
-        return "baseline", "First round with this judge on this test set: the starting point."
+        return "baseline", "First round with this judge on these transcripts: the starting point."
     prev = same[-1]
     w0, h0 = _headline(prev["working"], spec), _headline(prev["held_out"], spec)
     w1, h1 = _headline(new["working"], spec), _headline(new["held_out"], spec)
@@ -286,6 +294,7 @@ def run_round(change: str = "", judge: str | None = None, specs: list[str] | Non
         "specs": specs, "judge": judge, "judge_name": compare.spec_name(judge),
         "judge_real": not judge.startswith("standin"), "judge_fingerprint": fp,
         "n_working": len(ids["working"]), "n_held_out": len(ids["held_out"]),
+        "working_ids": sorted(ids["working"]), "held_out_ids": sorted(ids["held_out"]),
         "working": _split_score(results["working"]), "held_out": _split_score(results["held_out"]),
         "files": {s: r["file"] for s, r in results.items()},
         "cost_usd": round(sum(r["total_cost_usd"] for r in results.values()), 6),

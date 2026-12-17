@@ -283,3 +283,49 @@ def test_hide_everywhere_keeps_approval_and_clears_the_stop(tmp_path, monkeypatc
         assert all(t["anon_status"] == "approved" for t in texts)
         assert all("chad" not in t["anon_text"].lower() for t in texts)
         pipeline.guard(c, [a, b], "system\n" + "\n".join(t["anon_text"] for t in texts))
+
+
+def test_rounds_compare_only_on_the_same_transcripts():
+    board = [dict(_entry(10, 1.8, 1.8, decision="baseline"), testset="p", n_working=4, n_held_out=3)]
+    new = dict(_entry(12, 1.8, 1.8), testset="p", n_working=5, n_held_out=3)
+    assert loop.decide(new, board, "scripts", 0)[0] == "baseline"
+    board.append(dict(new, decision="baseline", working_ids=[1, 2, 3, 4, 5], held_out_ids=[6, 7, 8]))
+    better = dict(_entry(13, 2.4, 1.9), testset="p", n_working=5, n_held_out=3, working_ids=[1, 2, 3, 4, 5],
+                  held_out_ids=[6, 7, 8])
+    assert loop.decide(better, board, "scripts", 0)[0] == "keep"
+
+
+def test_scripts_skip_header_lines_and_questions():
+    from voight_comp import scripts
+
+    text = ('[Hiring Show, "Why nobody calls you back", 2026-01-05, from https://example.com/ep1]\n'
+            "Host: What happened after you applied to all those places?\n"
+            "Guest: I sent two hundred applications and heard back from four of them in total.\n"
+            "Guest: The recruiter never told me the role had already been filled internally.\n")
+    out = scripts.transcript("TRANSCRIPT:\n" + text, [])
+    said = " ".join(h["quote"] for h in out["highlights"]) + out["summary"]
+    assert "Why nobody calls" not in said and "example.com" not in said and "?" not in said
+    assert "two hundred applications" in said
+
+
+def test_scripts_name_themes_by_a_phrase_people_said_and_drop_fragment_groups():
+    from voight_comp import scripts
+
+    user = "TRANSCRIPT SUMMARIES\n- T1: a\n- T2: b\n- T3: c\n\nHIGHLIGHTS\n" + "\n".join([
+        'H1 [T1] (x) P1: "Half the postings were ghost jobs that nobody planned to fill, which made me furious."',
+        'H2 [T2] (x) P2: "I am sure ghost jobs are real because the same posting stayed up for a year."',
+        'H3 [T3] (x) P3: "Recruiters told me ghost jobs keep the pipeline warm, and I hated hearing it."',
+        'H4 [T1] (x) P1: "Half the postings were ghost jobs that nobody planned to fill, which made me furious."',
+        'H5 [T2] (x) P2: "So at the end of the day, I mean, it is what it is."',
+        'H6 [T3] (x) P3: "And I think it comes from a lot of things, honestly, I mean."',
+        'H7 [T1] (x) P1: "[Hiring Show, \\"Ghost jobs\\", 2026-01-05, from https://example.com/ep1]"',
+    ])
+    out = scripts.synthesize(user, [])
+    names = [t["name"] for t in out["themes"]]
+    assert names and names[0] == "Ghost jobs"
+    assert not any(n.startswith(("So at", "And I")) for n in names)
+    ids = [i for t in out["themes"] for i in t["highlight_ids"]]
+    assert "H4" not in ids and "H7" not in ids  # the duplicate and the title line
+    assert "In 3 of 3 transcripts" in out["themes"][0]["description"]
+    ins = out["insights"][0]["statement"]
+    assert ins.startswith("People describe ghost jobs as a problem") and "comes up in" not in ins
