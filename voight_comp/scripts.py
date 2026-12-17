@@ -158,7 +158,7 @@ def combine(user: str) -> dict:
     return {"summary": " ".join(summaries)[:1500], "participant": "Participant", "key_points": points[:7]}
 
 
-def synthesize(user: str) -> dict:
+def synthesize(user: str, glossary: list[str] | None = None) -> dict:
     hl = [(m.group(1), m.group(2), m.group(5)) for m in QUOTE_LINE.finditer(user.split("HIGHLIGHTS", 1)[-1])]
     if not hl:
         return {"themes": [], "insights": [], "opportunities": []}
@@ -201,7 +201,12 @@ def synthesize(user: str) -> dict:
         sources = sorted({src for _, src, _ in members})
         themes.append({"name": name.capitalize(), "description": f"Quotes that share the words: {', '.join(top_words)}.",
                        "highlight_ids": ids})
-        insights.append({"statement": f"{len(ids)} quotes from {len(sources)} source(s) talk about {', '.join(top_words)}.",
+        feel = [sentiment(q)[0] for _, _, q in members]
+        tone = max(("negative", "positive", "mixed", "neutral"), key=feel.count)
+        terms = [g for g in (glossary or []) if g and any(g in q.lower() for _, _, q in members)]
+        statement = (f"{len(sources)} of the transcripts bring up {name.lower()}, mostly in a {tone} way"
+                     + (f", in your terms: {', '.join(terms)}." if terms else "."))
+        insights.append({"statement": statement,
                          "why_it_matters": "Counted, not interpreted: no model was used.",
                          "confidence": "high" if len(sources) >= 3 else "medium" if len(sources) == 2 else "low",
                          "theme": name.capitalize(), "highlight_ids": ids[:6]})
@@ -259,7 +264,7 @@ def complete(system: str, user: str, schema: dict) -> dict:
     if "highlights" in keys:
         return transcript(user, glossary)
     if "themes" in keys:
-        return synthesize(user)
+        return synthesize(user, glossary)
     if "answer" in keys:
         return ask(user)
     if "score" in keys:
