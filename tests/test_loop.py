@@ -245,3 +245,21 @@ def test_a_name_run_into_an_ordinary_word_keeps_only_the_name():
     ents = {e.original: e for e in anon.detect("Host: Thanks, Matt Alder Quite. Tracy Stdic It\u2019s good to talk.\n")}
     assert all("Quite" not in o and "It\u2019s" not in o for o in ents)
     assert all("Quite" not in e.aliases and "It\u2019s" not in e.aliases for e in ents.values())
+
+
+def test_guard_lists_every_source_at_once(tmp_path, monkeypatch):
+    monkeypatch.setenv("VOIGHT_DATA_DIR", str(tmp_path))
+    from voight_comp import db, pipeline
+    db.init()
+    sid = pipeline.create_study("guard all", "interviews", "", "")
+    a = pipeline.add_file(sid, "02.txt", b"Host: Dana Reyes reviews every resume.\n")
+    b = pipeline.add_file(sid, "04.txt", b"Host: Chad Sowash said it first.\n")
+    for t in (a, b):
+        pipeline.apply_redactions(t); pipeline.approve(t)
+    with db.session() as c:
+        try:
+            pipeline.guard(c, [a, b], "system\nDana Reyes and Chad Sowash")
+            raise AssertionError("guard should stop")
+        except pipeline.NotApproved as e:
+            msg = str(e)
+    assert "'02'" in msg and "'04'" in msg and "Dana Reyes" in msg and "Chad Sowash" in msg

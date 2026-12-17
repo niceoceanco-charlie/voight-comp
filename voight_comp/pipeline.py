@@ -130,17 +130,21 @@ class NotApproved(RuntimeError):
 
 
 def guard(conn, transcript_ids: list[int], payload: str) -> None:
-    """The last check before any text goes to any model: approved, and no hidden word slipped in."""
+    """The last check before any text goes to any model: approved, and no hidden word slipped in. Every problem in
+    every source is listed at once, so they can all be fixed before the next try."""
+    problems = []
     for tid in transcript_ids:
         t = db.row(conn, "SELECT title, anon_status FROM transcripts WHERE id = ?", (tid,))
         if t["anon_status"] != "approved":
-            raise NotApproved(f"'{t['title']}' has not been approved on its review screen yet.")
+            problems.append(f"'{t['title']}' has not been approved on its review screen yet.")
+            continue
         reds = db.rows(conn, "SELECT original, label, enabled FROM redactions WHERE transcript_id = ?", (tid,))
         leaks = anon.leak_check(payload, reds)
         if leaks:
-            raise NotApproved(f"Stopped before sending: hidden words from '{t['title']}' would have gone to the model "
-                              f"({len(leaks)} found). Nothing was sent.\n" + _where(conn, transcript_ids, tid, leaks,
-                                                                                    reds))
+            problems.append(f"Hidden words from '{t['title']}' ({len(leaks)} found):\n"
+                            + _where(conn, transcript_ids, tid, leaks, reds))
+    if problems:
+        raise NotApproved("Stopped before sending. Nothing was sent.\n" + "\n".join(problems))
 
 
 def _where(conn, transcript_ids: list[int], tid: int, leaks: list[str], reds) -> str:
