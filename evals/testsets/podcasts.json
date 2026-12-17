@@ -1,9 +1,9 @@
 {
   "name": "podcasts",
-  "about": "Your real test set: public podcast episodes about hiring and recruiting. Add episode links (an Apple Podcasts or YouTube episode page, or a direct MP3 link), about 6 to 8 of them, and mark 2 as held_out. Voight Comp downloads the audio and transcribes it on your Mac. The transcripts stay in data/, which git ignores, so nothing copyrighted goes into the repo.",
-  "context": "Public podcast episodes where recruiters, HR leaders and hiring managers talk about hiring in 2026.",
+  "about": "Real test set: 8 public podcast episodes about hiring in 2026, half recruiters and hiring leaders, half job seekers and coaches. Only links and the stretch to keep live here. Run `uv run python -m voight_comp loop fetch --testset podcasts` to fetch each transcript and trim it to its stretch; the text goes to data/podcasts/, which git ignores, because the transcripts belong to the shows. Then approve the 8 sources on the Review screen of the study 'Loop test set: podcasts'. Held out: episodes 1 and 6 disagree on whether people or software reject applicants, which a good synthesis should show rather than average.",
+  "context": "Public podcast episodes from 2025 and 2026: recruiters, talent leaders and career coaches, and job seekers, talk about applying, screening software, AI and hearing back.",
   "instructions": "Name themes in plain words. Keep the job seeker's point of view: what should someone looking for work do differently?",
-  "goal": "What do hiring leaders say actually gets a candidate noticed and hired in 2026, and what wastes their time?",
+  "goal": "What gets a candidate noticed and hired in 2026, what wastes job seekers' and recruiters' time, and where do the two sides disagree?",
   "glossary": [
     {
       "term": "ATS",
@@ -30,5 +30,126 @@
       "not_to_be_confused_with": "a requirement"
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "file": "data/podcasts/01.txt",
+      "split": "held_out",
+      "side": "recruiter",
+      "show": "Lessons Learned for Vets",
+      "title": "Demystifying the ATS",
+      "guest": "Marisol Maloney, defense recruiter and resume writer",
+      "date": "2025-03-19",
+      "length": "40:00",
+      "transcript_url": "https://www.buzzsprout.com/1343794/episodes/16813750-demystifying-the-ats-how-to-get-your-resume-past-the-robot-with-marisol-maloney",
+      "start": "1:22",
+      "end": "11:47",
+      "starts_after": "Copy Transcript"
+    },
+    {
+      "file": "data/podcasts/02.txt",
+      "split": "working",
+      "side": "recruiter",
+      "show": "Recruiting Future",
+      "title": "Ep 803: AI Native Recruiting",
+      "guest": "Tracy St. Dic, Global Head of Talent, Zapier",
+      "date": "2026-06-28",
+      "length": "32:00",
+      "transcript_url": "https://recruitingfuture.com/2026/06/ep-803-ai-native-recruiting/",
+      "start": "8:17",
+      "end": "23:16",
+      "note": "The sponsor ad (0:24 to 2:24) is outside the stretch."
+    },
+    {
+      "file": "data/podcasts/03.txt",
+      "split": "working",
+      "side": "recruiter",
+      "show": "Find Your Dream Job",
+      "title": "Ep 538: A Recruiter Shares Her Hiring Secrets",
+      "guest": "Claire Martin, former recruiter, Willamette University",
+      "date": "2026-02-11",
+      "length": "22:00",
+      "transcript_url": "https://www.macslist.org/podcasts/interviews/a-recruiter-shares-her-hiring-secrets-with-claire-martin",
+      "start": "0:00",
+      "end": "11:00",
+      "starts_after": "Transcript",
+      "ends_before": "Find your dream job!",
+      "note": "No timestamps: keeps the first half."
+    },
+    {
+      "file": "data/podcasts/04.txt",
+      "split": "working",
+      "side": "both",
+      "show": "The Chad & Cheese Podcast",
+      "title": "Recruiting's Trust Problem",
+      "guest": "Stef Nikitas, former head of talent acquisition, Ace Hardware, now job hunting",
+      "date": "2026-11-24",
+      "length": "30:00",
+      "transcript_url": "https://www.chadcheese.com/post/recruiting-s-trust-problem-with-stef-nikitas",
+      "start": "7:00",
+      "end": "13:20",
+      "starts_after": "PODCAST TRANSCRIPT"
+    },
+    {
+      "file": "data/podcasts/05.txt",
+      "split": "working",
+      "side": "job seeker",
+      "show": "The Chad & Cheese Podcast",
+      "title": "Ghosting, Grinding, and Getting Screwed",
+      "guest": "Jillian O'Malior, employer brand leader laid off in November 2024",
+      "date": "2026-03-10",
+      "length": "47:00",
+      "transcript_url": "https://www.chadcheese.com/post/ghosting-grinding-and-getting-screwed-job-search-in-2026",
+      "start": "5:20",
+      "end": "18:10",
+      "starts_after": "PODCAST TRANSCRIPT"
+    },
+    {
+      "file": "data/podcasts/06.txt",
+      "split": "held_out",
+      "side": "coach",
+      "show": "Owl Have You Know (Rice Business)",
+      "title": "You've Been Laid Off: Now What?",
+      "guest": "Marie Bergeron, career development director, Rice Business",
+      "date": "2026-08-19",
+      "length": "36:00",
+      "transcript_url": "https://business.rice.edu/owl-have-you-know/youve-been-laid-off-now-what",
+      "start": "7:55",
+      "end": "19:46",
+      "starts_after": "Episode Transcript",
+      "ends_before": "You May Also Like"
+    },
+    {
+      "file": "data/podcasts/07.txt",
+      "split": "working",
+      "side": "job seeker",
+      "show": "It's Been a Minute (NPR)",
+      "title": "You're not broken - the job market is",
+      "guest": "Wailin Wong, Nitish Pahwa, one listener",
+      "date": "2026-01-26",
+      "length": "20:00",
+      "page_url": "https://www.npr.org/2026/01/26/nx-s1-5686691/youre-not-broken-the-job-market-is",
+      "transcript_url": "https://www.npr.org/transcripts/nx-s1-5686691",
+      "start": "7:00",
+      "end": "15:00",
+      "starts_after": "Transcript",
+      "ends_before": "Copyright",
+      "note": "No timestamps: the stretch is cut by position, Desk's estimate."
+    },
+    {
+      "file": "data/podcasts/08.txt",
+      "split": "held_out",
+      "side": "job seeker",
+      "show": "On Point (WBUR)",
+      "title": "How AI is changing the job marketplace",
+      "guest": "Hilke Schellmann, NYU, plus several job seekers",
+      "date": "2025-09-01",
+      "length": "42:10",
+      "transcript_url": "https://www.wbur.org/onpoint/2025/09/01/ai-job-marketplace-employer-hiring",
+      "start": "16:00",
+      "end": "24:00",
+      "starts_after": "Transcript",
+      "ends_before": "The first draft of this transcript",
+      "note": "No timestamps: the stretch is cut by position, Desk's estimate. Rebroadcast of May 23, 2025."
+    }
+  ]
 }

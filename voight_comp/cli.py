@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> None:
     a.add_argument("items", nargs="+", help="Files or https:// links")
 
     lp = sub.add_parser("loop", help="The improvement loop: run a round, see the scoreboard")
-    lp.add_argument("action", choices=["round", "status", "backlog"])
+    lp.add_argument("action", choices=["round", "status", "backlog", "fetch"])
     lp.add_argument("--change", default="", help="What you changed since the last round, in a few words")
     lp.add_argument("--judge", default=None, help="Override the frozen judge, e.g. standin or anthropic:claude-fable-5-2")
     lp.add_argument("--testset", default=None, help="Test set name in evals/testsets (default from evals/loop.json)")
@@ -97,7 +97,19 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "loop":
         from . import loop
 
-        if args.action == "round":
+        if args.action == "fetch":
+            from . import podcast_fetch
+
+            name = args.testset or loop.settings()["testset"]
+            total = 0
+            for r in podcast_fetch.fetch_all(loop.testset(name)):
+                if r.get("error"):
+                    print(f"  FAILED  {r['title']}: {r['error']}")
+                else:
+                    total += r["chars"]
+                    print(f"  {r['chars']:>6,} characters  {r['split']:<8}  {r['title']}  ({r['how']})")
+            print(f"Saved to data/podcasts/ (git ignores it). {total:,} characters in all.")
+        elif args.action == "round":
             r = loop.run_round(args.change, args.judge, None, args.testset)
             spec = r["spec"]
             print(f"Round {r['round']}: working {r['working'][spec].get('judge_average')}, "

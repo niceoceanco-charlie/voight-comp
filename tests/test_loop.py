@@ -116,3 +116,33 @@ def test_scripts_themes_follow_glossary_topics_and_skip_contact_lines():
     assert names[:2] == ["Knockout question", "Ghosting"] or set(names[:2]) == {"Knockout question", "Ghosting"}
     assert all("H5" not in t["highlight_ids"] for t in out["themes"])
     assert all("address" not in o["how_might_we"] for o in out["opportunities"])
+def test_podcast_fetch_keeps_the_stretch_and_skips_a_chapter_list():
+    from voight_comp import podcast_fetch
+
+    chapters = "".join(f"<li>{m}:00 Chapter {m}</li>" for m in range(0, 30, 3))
+    turns = "".join(f"<p>Speaker {1 + m % 2} {m}:{s:02d}</p><p>Line said at minute {m} second {s}, with words.</p>"
+                    for m in range(0, 30) for s in (0, 30))
+    page = f"<html><body><ul>{chapters}</ul><div>Copy Transcript</div>{turns}<h2>Follow</h2></body></html>"
+    text, how = podcast_fetch.trim(podcast_fetch.page_lines(page),
+                                   {"start": "5:00", "end": "7:00", "starts_after": "Copy Transcript"})
+    assert "minute 5 second 0" in text and "minute 6 second 30" in text
+    assert "minute 4 " not in text and "minute 7 " not in text and "Chapter" not in text
+    assert text.splitlines()[0].startswith("Speaker 2: Line said at minute 5")  # label joined, time gone
+    assert "timestamps" in how
+
+    plain = "<p>Transcript</p>" + "".join(f"<p>WONG: Paragraph {i} of the show, said out loud.</p>" for i in range(100))
+    text, how = podcast_fetch.trim(podcast_fetch.page_lines(plain + "<p>Copyright NPR</p>"),
+                                   {"start": "5:00", "end": "10:00", "length": "20:00", "starts_after": "Transcript",
+                                    "ends_before": "Copyright"})
+    assert "Paragraph 25 " in text and "Paragraph 49 " in text and "Paragraph 10 " not in text
+    assert "Paragraph 60 " not in text and "position" in how
+
+
+def test_rounds_compare_only_within_one_test_set():
+    from voight_comp import loop
+
+    board = [{"round": 8, "judge_fingerprint": "f", "decision": "keep", "testset": "fictional",
+              "working": {"scripts": {"judge_average": 2.4}}, "held_out": {"scripts": {"judge_average": 2.6}}}]
+    new = {"judge_fingerprint": "f", "testset": "podcasts", "working": {"scripts": {"judge_average": 1.0}},
+           "held_out": {"scripts": {"judge_average": 1.0}}}
+    assert loop.decide(new, board, "scripts", 0)[0] == "baseline"

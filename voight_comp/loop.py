@@ -94,6 +94,9 @@ def study_for(name: str) -> int:
     for src in ts.get("sources", []):
         if src.get("file") and src["file"].split("/")[-1] not in have:
             path = config.project_root() / src["file"]
+            if not path.exists():
+                raise ValueError(f"{src['file']} isn't on this computer yet. Run: uv run python -m voight_comp loop "
+                                 f"fetch --testset {name}")
             tid = pipeline.add_file(sid, path.name, path.read_bytes())
             if src["file"].startswith(("samples/", "evals/synthesis/")):
                 pipeline.approve(tid)  # fictional files that ship with the app: no real people in them
@@ -155,9 +158,9 @@ def _headline(scores: dict, spec: str) -> float | None:
 def decide(new: dict, board: list[dict], spec: str, tolerance: float) -> tuple[str, str]:
     """keep / revert / baseline, against the last kept round graded by the same frozen judge."""
     same = [r for r in board if r["judge_fingerprint"] == new["judge_fingerprint"] and r["decision"] in
-            ("keep", "baseline")]
+            ("keep", "baseline") and r.get("testset") == new.get("testset")]
     if not same:
-        return "baseline", "First round with this judge: the starting point."
+        return "baseline", "First round with this judge on this test set: the starting point."
     prev = same[-1]
     w0, h0 = _headline(prev["working"], spec), _headline(prev["held_out"], spec)
     w1, h1 = _headline(new["working"], spec), _headline(new["held_out"], spec)
