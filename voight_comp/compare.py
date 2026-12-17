@@ -45,7 +45,7 @@ class StandinJudge:
 def spec_name(spec: str) -> str:
     provider, model = parse_spec(spec)
     if provider == "standin":
-        return "Stand-in judge (rules, not a model)"
+        return "Stand-in judge (rules, not a model; far too lenient)"
     if provider == "scripts":
         return "No model (scripts)"
     if provider == "ollama":

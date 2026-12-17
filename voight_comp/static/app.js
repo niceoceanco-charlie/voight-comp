@@ -446,9 +446,13 @@ const CHECKS = [["quotes_word_for_word", "Quotes word for word"], ["themes_with_
 const usd = (v) => "$" + (v || 0).toFixed((v || 0) < 0.1 ? 4 : 2);
 
 async function loadCompareCard() {
-  const sources = (state.sources.length ? state.sources : await api(`/api/studies/${state.study.id}/transcripts`)).filter((t) => t.anon_status === "approved");
+  const all = state.sources.length ? state.sources : await api(`/api/studies/${state.study.id}/transcripts`);
+  const sources = all.filter((t) => t.anon_status === "approved");
+  const waiting = all.length - sources.length;
   const keepS = new Set($$(".cmp-src:checked").map((c) => c.value));
   $("#cmp-sources").innerHTML = sources.length ? sources.map((t, i) => `<label class="check"><input type="checkbox" class="cmp-src" value="${t.id}" ${keepS.size ? (keepS.has(String(t.id)) ? "checked" : "") : i === 0 ? "checked" : ""}> ${esc(t.title)}</label>`).join("") : `<p class="muted small">Approve a source on Review first.</p>`;
+  // Say why a source is missing and why only one is ticked, so a 1-transcript run isn't a surprise.
+  $("#cmp-sources").insertAdjacentHTML("beforeend", `<p class="small muted">${sources.length > 1 ? "Only the first is ticked, to keep paid runs small. Tick more to compare on more." : ""}${waiting ? ` ${waiting} more ${waiting === 1 ? "source isn't" : "sources aren't"} listed: approve ${waiting === 1 ? "it" : "them"} on Review first.` : ""}</p>`);
   const keepM = new Set($$(".cmp-m:checked").map((c) => c.value));
   const groups = engineGroups();
   // Haiku is the cheap Claude default; tick Opus or Fable yourself when a run is worth it.
