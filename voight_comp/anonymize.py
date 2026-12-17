@@ -52,6 +52,33 @@ the a an this that these those it its i we you they he she my our your their her
 who which yes thanks thank please look listen see wait hey hi hello good great cool awesome perfect correct true
 """.split())
 
+# Ordinary words that the name finder sometimes takes for a person ("Quite", "It’s"). Like NOT_SPEAKER, this
+# leaves out words that are also first names (Will, May, Rose, Mark, Grace, Hope), so those are still hidden.
+COMMON_WORDS = NOT_SPEAKER | set("""
+quite very just maybe probably definitely certainly still even though however anyway lot lots kind sort
+much many more most less least some any every each all both none nothing something everything anything
+thing things stuff way ways time times year years day days people person someone everyone anyone nobody
+not never always often sometimes usually already almost enough too only just simply clearly obviously
+agreed interesting amazing wow huh hmm mhm mm ah aha nice fine fair true false indeed certainly course
+""".split())
+CONTRACTION = re.compile(r"^([a-z]+)('s|'re|'ve|'ll|'d|'m)$")
+
+
+def _straight(s: str) -> str:
+    return s.replace("\u2019", "'").replace("\u2018", "'")
+
+
+def looks_common(word: str) -> bool:
+    """True for a single ordinary English word or contraction ("Quite", "It’s"), which is almost never a name."""
+    key = _straight(word).strip().strip(".,;:!?\"()[]").lower()
+    if " " in key:
+        return False
+    if key in COMMON_WORDS or key.endswith("n't"):
+        return True
+    m = CONTRACTION.match(key)  # "it's", "we're"; but not "Dana's", whose stem is a name
+    return bool(m) and m.group(1) in COMMON_WORDS
+
+
 SPEAKER_LINE = re.compile(r"^\s*([A-Z][\w .'\-]{0,40}?):\s", re.M)
 
 
@@ -107,7 +134,7 @@ def detect(text: str, keep: list[str] | None = None, redact: list[tuple[str, str
         key = _norm(original)
         if len(key) < 2 or key in NEVER_ENTITY or _kept(key, keep_set):
             return
-        if detector in ("ner", "speaker") and not any(c.isupper() for c in original):
+        if detector in ("ner", "speaker") and (not any(c.isupper() for c in original) or looks_common(original)):
             return
         if key not in found:
             found[key] = Entity(original=original, label=label, detector=detector)

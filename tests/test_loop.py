@@ -210,3 +210,31 @@ def test_common_words_before_a_colon_are_not_speakers_but_names_still_are():
                                                    "Norris: welcome back.\n")}
     assert "Will" in hidden and "Norris" in hidden
     assert "Exactly" not in hidden and "Source" not in hidden
+
+
+def test_ordinary_words_are_not_people_and_the_guard_says_untick(tmp_path, monkeypatch):
+    from voight_comp import anonymize as anon
+    assert anon.looks_common("It\u2019s") and anon.looks_common("Quite") and anon.looks_common("Don\u2019t")
+    assert not anon.looks_common("Dana\u2019s") and not anon.looks_common("Will") and not anon.looks_common("Norris")
+    found = {e.original for e in anon.detect("Quite: yes.\nHost: It\u2019s true, Quite. Dana Reyes said so.\n")}
+    assert "Quite" not in found and "It\u2019s" not in found and "Dana Reyes" in found
+
+    monkeypatch.setenv("VOIGHT_DATA_DIR", str(tmp_path))
+    from voight_comp import db, pipeline
+    db.init()
+    sid = pipeline.create_study("guard words", "interviews", "", "")
+    a = pipeline.add_file(sid, "02.txt", b"Host: Dana Reyes reviews every resume.\n")
+    b = pipeline.add_file(sid, "03.txt", b"Host: Quite a lot of people apply.\n")
+    with db.session() as c:  # an older run hid "Quite" in 02, as the name finder used to
+        c.execute("INSERT INTO redactions (transcript_id, original, label, token, detector, count, enabled) "
+                  "VALUES (?, 'Quite', 'PERSON', '[PERSON_9]', 'ner', 1, 1)", (a,))
+    for t in (a, b):
+        pipeline.apply_redactions(t); pipeline.approve(t)
+    with db.session() as c:
+        texts = [db.row(c, "SELECT anon_text FROM transcripts WHERE id=?", (t,))["anon_text"] for t in (a, b)]
+        try:
+            pipeline.guard(c, [a, b], "system\n" + "\n".join(texts))
+            raise AssertionError("guard should stop")
+        except pipeline.NotApproved as e:
+            msg = str(e)
+    assert "ordinary word" in msg and "Open '02'" in msg and "Never hide it" in msg and "Hide it everywhere" not in msg

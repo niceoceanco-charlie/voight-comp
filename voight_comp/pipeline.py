@@ -148,6 +148,7 @@ def _where(conn, transcript_ids: list[int], tid: int, leaks: list[str], reds) ->
     only; it is never sent anywhere."""
     others = [db.row(conn, "SELECT id, title, anon_text FROM transcripts WHERE id = ?", (o,))
               for o in transcript_ids if o != tid]
+    source = db.row(conn, "SELECT title FROM transcripts WHERE id = ?", (tid,))["title"]
     lines = []
     for word in leaks:
         r = next(r for r in reds if r["original"] == word)
@@ -155,9 +156,15 @@ def _where(conn, transcript_ids: list[int], tid: int, leaks: list[str], reds) ->
         spots = [f"'{o['title']}'" for o in others if o and pattern.search(o["anon_text"] or "")]
         where = (f"it is still visible in {', '.join(spots)}" if spots else
                  "it is in the study's context, goal, glossary or a correction (the instructions sent with the text)")
-        fix = (f"Open {', '.join(spots)} on the Review screen, type it under Missed something?, choose Hide it "
-               f"everywhere, then Approve for models again." if spots else
-               "Change it there, or untick it on the Review screen if it isn't private.")
+        if anon.looks_common(word):
+            fix = (f"It looks like an ordinary word, not a name, so it doesn't need hiding. Open '{source}' on the "
+                   f"Review screen, untick it (or type it under Missed something? and choose Never hide it), then "
+                   f"Approve for models again.")
+        elif spots:
+            fix = (f"Open {', '.join(spots)} on the Review screen, type it under Missed something?, choose Hide it "
+                   f"everywhere, then Approve for models again.")
+        else:
+            fix = "Change it there, or untick it on the Review screen if it isn't private."
         lines.append(f"  {word} ({r['label']}): {where}. {fix}")
     return "\n".join(lines)
 
