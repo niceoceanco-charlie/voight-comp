@@ -146,3 +146,32 @@ def test_rounds_compare_only_within_one_test_set():
     new = {"judge_fingerprint": "f", "testset": "podcasts", "working": {"scripts": {"judge_average": 1.0}},
            "held_out": {"scripts": {"judge_average": 1.0}}}
     assert loop.decide(new, board, "scripts", 0)[0] == "baseline"
+
+
+def test_podcast_fetch_reads_times_on_the_same_line_as_the_words_and_ignores_a_stray_time():
+    """Dec 17: 'Demystifying the ATS' came out at 2,437 characters for 1:22 to 11:47. Turns whose label and words
+    share a line, or a time that goes backwards, must not cut the stretch short."""
+    from voight_comp import podcast_fetch
+
+    words = "We talked about how recruiters read resumes and what the applicant tracking system does. " * 5
+    turns = []
+    for m in range(0, 20):
+        turns.append(f"<p>Speaker {1 + m % 2} {m}:05 {words}</p>")
+        if m == 4:
+            turns.append("<p>0:42</p>")  # a stray time that goes backwards
+    page = ("<ul>" + "".join(f"<li>{m}:00 Chapter</li>" for m in (0, 6, 12)) + "</ul><div>Copy Transcript Copied</div>"
+            + "".join(turns))
+    text, how = podcast_fetch.trim(podcast_fetch.page_lines(page),
+                                   {"start": "1:00", "end": "11:00", "length": "20:00", "starts_after": "Copy Transcript"})
+    assert "timestamps" in how and len(text) > 10 * len(words) * 0.9
+    assert text.count("Speaker") == 10 and "Chapter" not in text
+
+
+def test_podcast_fetch_falls_back_to_position_when_times_give_too_little():
+    from voight_comp import podcast_fetch
+
+    stamps = "".join(f"<p>{m}:00</p>" for m in range(0, 12))  # times with no words between them
+    body = "".join(f"<p>Host: Paragraph {i} of the show, said out loud by the host.</p>" for i in range(200))
+    text, how = podcast_fetch.trim(podcast_fetch.page_lines(stamps + body),
+                                   {"start": "2:00", "end": "10:00", "length": "20:00"})
+    assert "position" in how and "too little" in how and "Paragraph 100 " in text

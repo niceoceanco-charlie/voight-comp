@@ -66,11 +66,22 @@ def _region(lines: list[str], starts_after: str = "", ends_before: str = "") -> 
 
 
 def _stamp(line: str) -> int | None:
-    """The time a turn starts, when the line opens with one or is a short speaker line holding one."""
-    m = TS.search(line)
-    if not m or (m.start() > 2 and len(line) > 80):
+    """The time a turn starts: a time at the start of a line, or just after a short speaker label ("Speaker 2 4:12",
+    even when the words of the turn follow on the same line). A time later in a sentence doesn't count."""
+    m = TS.search(line[:48])
+    if not m or (m.start() > 2 and not re.match(r"^[A-Za-z][\w .,'-]{0,40}$", line[:m.start()].strip() or "x")):
         return None
     return int(m.group(1)) * 60 + int(m.group(2))
+
+
+def _longest_rising(stamped: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The longest set of stamps whose times never go down, in page order. A chapter list, or a stray time a page
+    puts in the text, then can't cut the transcript's own run in two."""
+    best: list[list[tuple[int, int]]] = []
+    for i, t in stamped:
+        chain = max((c for c in best if c[-1][1] <= t), key=len, default=[])
+        best.append(chain + [(i, t)])
+    return max(best, key=len, default=[])
 
 
 def _tidy(lines: list[str]) -> str:
@@ -97,28 +108,25 @@ def trim(lines: list[str], src: dict) -> tuple[str, str]:
     start, end = seconds(src.get("start", "0:00")), seconds(src.get("end", "999:00"))
     stamped = [(i, _stamp(l)) for i, l in enumerate(lines)]
     stamped = [(i, t) for i, t in stamped if t is not None]
-    # A chapter list above the transcript has its own run of times, so use the longest run that only goes up.
-    runs: list[list[tuple[int, int]]] = []
-    for i, t in stamped:
-        if runs and t >= runs[-1][-1][1]:
-            runs[-1].append((i, t))
-        else:
-            runs.append([(i, t)])
-    run = max(runs, key=len) if runs else []
+    run = _longest_rising(stamped)
+    length = seconds(src["length"]) if src.get("length") else 0
+    why = "no timestamps"
     if len(run) >= 10:
+        why = "the timestamps gave too little text"
         first = next((i for i, t in run if t >= start), None)
         last = next((i for i, t in run if t >= end), None)
         if first is not None:
-            kept = lines[first:last] if last is not None else lines[first:run[-1][0] + 2]
-            return _tidy(kept), f"by timestamps {src.get('start', '0:00')} to {src.get('end', 'end')}"
-    length = seconds(src["length"]) if src.get("length") else 0
+            text = _tidy(lines[first:last] if last is not None else lines[first:])
+            # Speech runs about 800 to 1,000 characters a minute. Far less means the times were read wrong.
+            if len(text) >= 300 * (min(end, length or end) - start) / 60 or not length:
+                return text, f"by timestamps {src.get('start', '0:00')} to {src.get('end', 'end')}"
     if not length:
         return _tidy(lines), "whole transcript (no timestamps and no length given)"
     text = _tidy(lines)
     a, b = int(len(text) * start / length), int(len(text) * min(end, length) / length)
     a = text.rfind("\n", 0, a) + 1 if a else 0
     b2 = text.find("\n", b)
-    return text[a:b2 if b2 > 0 else len(text)], f"by position {start * 100 // length}% to {min(end, length) * 100 // length}% (no timestamps)"
+    return text[a:b2 if b2 > 0 else len(text)], f"by position {start * 100 // length}% to {min(end, length) * 100 // length}% ({why})"
 
 
 def out_path(src: dict) -> Path:
