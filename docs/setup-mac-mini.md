@@ -2,47 +2,75 @@
 
 These steps are written for a 2024 Mac mini with an M4 chip and 16 GB of memory on macOS Tahoe. They were written from the tools' own install instructions; the app itself was run on Linux, not yet on a Mac. Anything marked *(check on your screen)* depends on how an app looks today.
 
+Each gray box below holds exactly one command. Copy only what's inside the box (on GitHub, the copy button at the box's right does this), paste it into Terminal, and press **Return**. Wait for the `%` prompt to come back before the next one.
+
 ## 1. Install uv (runs the Python code)
 
 1. Open **Terminal** (Spotlight: press **Cmd + Space**, type `Terminal`, press **Return**).
-2. Paste this and press **Return**:
+2. Run:
    ```bash
    curl -LsSf https://astral.sh/uv/install.sh | sh
    ```
-3. Quit Terminal (**Cmd + Q**) and open it again, so it finds `uv`.
+3. Quit Terminal (**Cmd + Q**) and open it again, so it finds `uv`. To check, run:
+   ```bash
+   uv --version
+   ```
+   It should print `uv` and a version number. If it says `command not found`, run this, then try again:
+   ```bash
+   source $HOME/.local/bin/env
+   ```
 
 ## 2. Get Voight Comp
 
-In Terminal:
+**While the repo is private:** download it from GitHub in your browser, where you're signed in.
 
+1. Go to **github.com/niceoceanco-charlie/voight-comp**.
+2. Click the green **Code** button, then **Download ZIP**.
+3. Open your **Downloads** folder in Finder and double-click **voight-comp-main.zip**. You get a folder named **voight-comp-main**.
+4. In Terminal, go into that folder:
+   ```bash
+   cd ~/Downloads/voight-comp-main
+   ```
+
+**Once the repo is public**, you can use git instead (macOS may ask to install the **Command Line Developer Tools** the first time; click **Install**, wait, then run it again):
 ```bash
-cd ~/Documents
-git clone https://github.com/niceoceanco-charlie/voight-comp.git
-cd voight-comp
+git clone https://github.com/niceoceanco-charlie/voight-comp.git ~/Documents/voight-comp
+```
+```bash
+cd ~/Documents/voight-comp
+```
+
+Then install what it needs:
+```bash
 uv sync
 ```
 
-If macOS asks to install the **Command Line Developer Tools** when you run `git`, click **Install**, wait, then run the `git clone` line again.
-
-`uv sync` downloads the Python packages, including the English name finder (about 13 MB) and the Mac speech-to-text package (mlx-whisper).
+This downloads Python 3.13 and the packages Voight Comp uses, a few hundred MB in all, including the English name finder and the Mac speech-to-text package (mlx-whisper). It takes a few minutes the first time.
 
 ## 3. Start it
 
+Load the demo study (three fictional interviews) and run it with the no-model option:
+```bash
+uv run voight demo --run scripts
+```
+
+Start the app:
 ```bash
 uv run voight serve
 ```
 
-Open **http://localhost:8787** in your browser. Leave Terminal open while you use it; press **Ctrl + C** there to stop it.
-
-To try it before setting up any model: run `uv run voight demo --run scripts` once (in a second Terminal window, from the same folder), then reload the page and pick **Demo: job seekers and screening software** in the study menu.
+Open **http://localhost:8787** in your browser and pick **Demo: job seekers and screening software** in the study menu at the top. Leave Terminal open while you use the app; press **Ctrl + C** there to stop it. Next time, you only need `cd` into the folder and `uv run voight serve`.
 
 ## 4. Local models with Ollama
 
 1. Download Ollama from **ollama.com** and open it. A llama icon appears in the menu bar.
-2. In Terminal, download the two models Voight Comp uses:
+2. In Terminal, download the text model (about 5 GB):
    ```bash
-   ollama pull qwen3:8b      # text model, about 5 GB
-   ollama pull gemma3:4b     # pictures, about 3 GB
+   ollama pull qwen3:8b
+   ```
+   and the picture model (about 3 GB):
+   ```bash
+   ollama pull gemma3:4b
    ```
 3. Reload Voight Comp. The **Ollama** light in the header turns on, and **Ollama** appears in the model menu.
 

@@ -24,17 +24,7 @@ With Ollama or No model, nothing leaves your computer. With Claude, only the app
 
 ## Get started on a Mac
 
-Full steps, with every click, are in [docs/setup-mac-mini.md](docs/setup-mac-mini.md). The short version, in Terminal:
-
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh     # installs uv, then close and reopen Terminal
-git clone https://github.com/niceoceanco-charlie/voight-comp.git
-cd voight-comp
-uv sync
-uv run voight serve
-```
-
-Then open http://localhost:8787. Try it with no setup at all: pick **No model** in the header, or run `uv run voight demo --run scripts` first to load three fictional interviews.
+Follow [docs/setup-mac-mini.md](docs/setup-mac-mini.md). It has every click and every command, one per box. Once it's running, open http://localhost:8787. To try it with no model set up, load the demo and pick **No model** in the header.
 
 ## Docs
 
@@ -45,17 +35,17 @@ Then open http://localhost:8787. Try it with no setup at all: pick **No model** 
 
 ## Command line
 
-```bash
-uv run voight serve                        # the app
-uv run voight demo --run scripts           # load the demo study and run it
-uv run voight studies                      # list studies and their numbers
-uv run voight add 1 a.txt b.m4a https://example.com/episode   # add to study 1
-uv run voight eval anonymize               # score the anonymizer
-uv run voight eval synthesis --provider ollama
-uv run voight eval compare --models scripts,ollama,anthropic:claude-sonnet-5-5
-uv run voight eval corrections --study 1 --provider ollama --judge anthropic
-uv run pytest                              # the test suite
-```
+Run these from the Voight Comp folder:
+
+- `uv run voight serve` starts the app.
+- `uv run voight demo --run scripts` loads the demo study and runs it.
+- `uv run voight studies` lists studies and their numbers.
+- `uv run voight add 1 a.txt b.m4a https://example.com/episode` adds files or links to study 1.
+- `uv run voight eval anonymize` scores the anonymizer.
+- `uv run voight eval synthesis --provider ollama` scores the fixed study with a local model.
+- `uv run voight eval compare --models scripts,ollama,anthropic:claude-sonnet-5-5` compares models side by side.
+- `uv run voight eval corrections --study 1 --provider ollama --judge anthropic` checks whether your corrections stuck.
+- `uv run pytest` runs the test suite.
 
 ## License
 
