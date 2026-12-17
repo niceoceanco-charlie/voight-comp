@@ -139,7 +139,27 @@ def guard(conn, transcript_ids: list[int], payload: str) -> None:
         leaks = anon.leak_check(payload, reds)
         if leaks:
             raise NotApproved(f"Stopped before sending: hidden words from '{t['title']}' would have gone to the model "
-                              f"({len(leaks)} found). Check the study context, glossary and corrections for names.")
+                              f"({len(leaks)} found). Nothing was sent.\n" + _where(conn, transcript_ids, tid, leaks,
+                                                                                    reds))
+
+
+def _where(conn, transcript_ids: list[int], tid: int, leaks: list[str], reds) -> str:
+    """Say where each leaked word sits, so it can be fixed on the right screen. This prints on your own computer
+    only; it is never sent anywhere."""
+    others = [db.row(conn, "SELECT id, title, anon_text FROM transcripts WHERE id = ?", (o,))
+              for o in transcript_ids if o != tid]
+    lines = []
+    for word in leaks:
+        r = next(r for r in reds if r["original"] == word)
+        pattern = anon._pattern_for(r["original"], r["label"])
+        spots = [f"'{o['title']}'" for o in others if o and pattern.search(o["anon_text"] or "")]
+        where = (f"it is still visible in {', '.join(spots)}" if spots else
+                 "it is in the study's context, goal, glossary or a correction (the instructions sent with the text)")
+        fix = (f"Open {', '.join(spots)} on the Review screen, type it under Missed something?, choose Hide it "
+               f"everywhere, then Approve for models again." if spots else
+               "Change it there, or untick it on the Review screen if it isn't private.")
+        lines.append(f"  {word} ({r['label']}): {where}. {fix}")
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- grounding: is the quote really in the transcript?
