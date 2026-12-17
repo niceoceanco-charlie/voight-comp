@@ -1,0 +1,11 @@
+{
+  "testset": "fictional",
+  "specs": ["scripts"],
+  "judge": "anthropic:claude-fable-5-2",
+  "judge_frozen": {
+    "rubric_version": "rubric-v1",
+    "judge_prompt_version": "judge-compare-v1"
+  },
+  "held_out_tolerance": 0.0,
+  "judge_seed": 7
+}

@@ -156,6 +156,21 @@
         </div>
         <p id="cmp-trust" class="small muted"></p>
       </div>
+      <div class="card" id="loop-card">
+        <h2>Improvement rounds</h2>
+        <p class="muted">Each round runs the test set's working and held-out transcripts through the same frozen judge. A change is kept only if the working score goes up and the held-out score doesn't drop. Reports are in <code>evals/rounds</code>.</p>
+        <div class="row split">
+          <label class="inline small">Show <select id="loop-series"></select></label>
+          <p id="loop-trust" class="small muted"></p>
+        </div>
+        <div id="loop-chart"></div>
+        <table id="loop-table" class="cmp-table"></table>
+        <div class="cmp-foot">
+          <p class="small muted">Run a round after each change. The stand-in judge is free; the frozen judge is the real one.</p>
+          <div class="row"><input id="loop-change" placeholder="What changed since the last round"><select id="loop-judge"></select><button id="loop-go" class="primary">Run a round</button></div>
+        </div>
+        <pre id="loop-report" class="report hidden"></pre>
+      </div>
       <div class="card">
         <h2>Fixed tests</h2>
         <p class="muted">Repeatable tests that give a number, so you can tell whether a change helped. The model in the header is the one being tested.</p>

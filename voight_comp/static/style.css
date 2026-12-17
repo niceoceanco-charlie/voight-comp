@@ -162,3 +162,23 @@ mark.tok.EMAIL, mark.tok.PHONE, mark.tok.URL, mark.tok.ADDRESS, mark.tok.ID { ba
 .agree { display: flex; gap: 6px; }
 .cmp-cols { display: grid; gap: 20px; margin-top: 10px; }
 .cmp-cols > div { min-width: 0; }
+
+/* improvement rounds */
+.loop-svg { width: 100%; max-width: 760px; height: auto; display: block; margin: 8px 0 4px; }
+.loop-svg .grid { stroke: var(--line); stroke-width: 1; }
+.loop-svg .axis { fill: var(--muted); font-size: 11px; }
+.loop-svg polyline { fill: none; stroke-width: 2; }
+.loop-svg polyline.work { stroke: var(--tape); }
+.loop-svg polyline.held { stroke: #3a5f8a; stroke-dasharray: 5 4; }
+.loop-svg circle.work { stroke: var(--tape); stroke-width: 2; }
+.loop-svg circle.held { stroke: #3a5f8a; stroke-width: 2; }
+.loop-svg circle.work.kept { fill: var(--tape); }
+.loop-svg circle.held.kept { fill: #3a5f8a; }
+.loop-svg circle.reverted { fill: var(--panel); }
+.legend { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.legend .key { display: inline-block; width: 18px; height: 3px; margin-right: -8px; vertical-align: middle; }
+.legend .key.work { background: var(--tape); }
+.legend .key.held { background: #3a5f8a; }
+#loop-change { flex: 1; min-width: 240px; }
+#loop-card .cmp-foot .row { flex: 1; justify-content: flex-end; }
+pre.report { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px; font-size: 13px; max-height: 480px; overflow: auto; }

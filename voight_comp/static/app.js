@@ -328,10 +328,75 @@ async function openRun(id) {
 
 async function loadEvals() {
   await loadCompareCard();
+  await loadLoop();
   const list = await api("/api/evals");
   const names = [...new Set(list.flatMap((r) => Object.keys(r.scores)))].filter((n) => !n.startsWith("hide_recall_"));
   $("#eval-results").innerHTML = list.length ? `<tr><th>When</th><th>Eval</th><th>Model</th>${names.map((n) => `<th class="small">${esc(n.replaceAll("_", " "))}</th>`).join("")}<th></th></tr>` + list.map((r) => `<tr><td class="small">${esc((r.created_at || "").replace("T", " ").slice(0, 16))}</td><td>${esc(KINDS[r.kind] || r.kind)}<div class="small muted">${r.settings && r.settings.lessons !== undefined ? `${r.settings.lessons} lessons, ${r.settings.glossary_terms} glossary terms` : ""}</div></td><td class="small">${r.provider === "compare" ? "" : esc(r.provider) + " "}${esc(r.model)}</td>${names.map((n) => `<td>${pct(r.scores[n])}</td>`).join("")}<td><button data-ev="${esc(r.file)}">Open</button></td></tr>`).join("") : `<tr><td class="muted">No results yet.</td></tr>`;
   $$("[data-ev]").forEach((b) => (b.onclick = guard(() => openEval(b.dataset.ev))));
+}
+
+// ---------------------------------------------------------------- improvement rounds
+
+async function loadLoop() {
+  const d = await api("/api/loop");
+  state.loop = d;
+  const series = [...new Map(d.rounds.map((r) => [r.judge_fingerprint, r.judge_name])).entries()];
+  const sel = $("#loop-series");
+  const keep = sel.value;
+  sel.innerHTML = series.length ? series.map(([fp, name]) => `<option value="${esc(fp)}">Judge: ${esc(name)}</option>`).join("") : `<option value="">No rounds yet</option>`;
+  if (keep && series.some(([fp]) => fp === keep)) sel.value = keep;
+  else if (series.length) sel.value = series[series.length - 1][0];
+  sel.onchange = () => drawLoop();
+  $("#loop-judge").innerHTML = `<option value="">Judge: ${esc(d.judge_name)} (frozen)</option><option value="standin">Judge: stand-in rules (free)</option>`;
+  drawLoop();
+}
+
+function drawLoop() {
+  const fp = $("#loop-series").value;
+  const all = (state.loop && state.loop.rounds) || [];
+  const rounds = all.filter((r) => r.judge_fingerprint === fp);
+  const score = (r, split) => (r[split][r.spec] || {}).judge_average;
+  const W = 760, H = 220, L = 40, R = 16, T = 14, B = 34;
+  const x = (i) => L + (rounds.length < 2 ? (W - L - R) / 2 : (i * (W - L - R)) / (rounds.length - 1));
+  const y = (v) => T + ((5 - v) * (H - T - B)) / 4;
+  let svg = "";
+  if (rounds.length) {
+    for (let v = 1; v <= 5; v++) svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 10}" y="${y(v) + 4}" class="axis" text-anchor="end">${v}</text>`;
+    for (const [split, cls] of [["held_out", "held"], ["working", "work"]]) {
+      const pts = rounds.map((r, i) => [x(i), score(r, split)]).filter((p) => p[1] != null);
+      svg += `<polyline class="${cls}" points="${pts.map(([a, b]) => `${a},${y(b)}`).join(" ")}"/>`;
+      rounds.forEach((r, i) => {
+        const v = score(r, split);
+        if (v == null) return;
+        const kept = r.decision !== "revert";
+        svg += `<circle cx="${x(i)}" cy="${y(v)}" r="5" class="${cls} ${kept ? "kept" : "reverted"}"><title>Round ${r.round}, ${split === "working" ? "working" : "held out"} ${v}: ${esc(r.decision)}</title></circle>`;
+      });
+    }
+    rounds.forEach((r, i) => (svg += `<text x="${x(i)}" y="${H - 12}" class="axis" text-anchor="middle">${r.round}</text>`));
+  }
+  $("#loop-chart").innerHTML = rounds.length
+    ? `<svg viewBox="0 0 ${W} ${H}" class="loop-svg" role="img" aria-label="Judge score by round"><desc>Average judge score from 1 to 5 for each round</desc>${svg}</svg>
+       <p class="legend small"><span class="key work"></span>Working set <span class="key held"></span>Held-out set <span class="muted">Filled dot: kept. Hollow dot: reverted. X axis: round.</span></p>`
+    : `<p class="muted">No rounds yet. Run one below, or in Terminal: <code>uv run python -m voight_comp loop round</code></p>`;
+  const last = all[all.length - 1];
+  const tr = last && last.trust && last.trust.rounds && last.trust.rounds.length ? last.trust.rounds : [];
+  $("#loop-trust").textContent = last && last.trust_flag ? last.trust_flag : tr.length ? `You agreed with the judge: ${tr.map((t) => `round ${t.round} ${Math.round(t.rate * 100)}%`).join(", ")}` : "No spot checks on rounds yet.";
+  $("#loop-table").innerHTML = rounds.length ? `<tr><th>Round</th><th>Change</th><th>Working</th><th>Held out</th><th>Decision</th><th></th></tr>` + rounds.slice().reverse().map((r) => `<tr><td>${r.round}<div class="small muted">${esc(r.commit)}</div></td><td>${esc(r.change || "Baseline")}<div class="small muted">${r.judge_real ? "Real judge" : "Stand-in judge"} · ${esc(r.testset)} test set</div></td><td class="score-n">${score(r, "working") ?? "–"}</td><td class="score-n">${score(r, "held_out") ?? "–"}</td><td><span class="pill ${r.decision === "revert" ? "bad" : "ok"}">${esc(r.decision)}</span><div class="small muted">${esc(r.why)}</div></td><td><button data-round="${r.round}">Report</button></td></tr>`).join("") : "";
+  document.querySelectorAll("[data-round]").forEach((b) => (b.onclick = guard(async () => {
+    const rep = await api(`/api/loop/report/${b.dataset.round}`);
+    const pre = $("#loop-report");
+    pre.textContent = rep.markdown;
+    pre.classList.remove("hidden");
+    pre.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  })));
+}
+
+async function runRound() {
+  const { job } = await api("/api/loop/round", { json: { change: $("#loop-change").value.trim(), judge: $("#loop-judge").value } });
+  await watchJob(job, async () => {
+    $("#loop-change").value = "";
+    await loadLoop();
+  });
 }
 
 async function openEval(file) {
@@ -474,6 +539,7 @@ function wire() {
   $$("#tabs button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
   $("#study").onchange = guard(selectStudy);
   $("#engine").onchange = () => (localStorage.engine = $("#engine").value);
+  $("#loop-go").onclick = guard(runRound);
   $("#cmp-go").onclick = guard(runCompare);
   $("#cap").onchange = guard(async () => { await api("/api/settings", { json: { spend_cap_usd: +$("#cap").value || 0 } }); await compareEstimate(); toast("Spend cap saved"); });
   $("#new-study").onclick = guard(async () => {

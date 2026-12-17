@@ -18,7 +18,7 @@ import random
 import string
 import time
 
-from . import config, db, pipeline, prompts, providers, tracing
+from . import config, db, pipeline, prompts, providers, standin_judge, tracing
 
 JUDGE_KEYS = [k for k, _, _ in prompts.RUBRIC]
 
@@ -29,8 +29,23 @@ def parse_spec(spec: str) -> tuple[str, str | None]:
     return provider, (model or None)
 
 
+class StandinJudge:
+    """Wraps the rule-based stand-in judge so it is traced like a model call (free, no tokens)."""
+
+    name = "standin"
+    model = standin_judge.VERSION
+
+    def __init__(self, data: dict):
+        self.data = data
+
+    def complete(self, system: str, user: str, schema: dict, max_tokens: int = 16000) -> providers.Result:
+        return providers.Result(self.data, json.dumps(self.data), 0, 0)
+
+
 def spec_name(spec: str) -> str:
     provider, model = parse_spec(spec)
+    if provider == "standin":
+        return "Stand-in judge (rules, not a model)"
     if provider == "scripts":
         return "No model (scripts)"
     if provider == "ollama":
@@ -78,11 +93,12 @@ def _code_checks(out: dict, texts: dict[str, str]) -> dict:
     return {k: round(v, 4) for k, v in checks.items()}
 
 
-def run_one(compare_id: str, study_id: int, spec: str, transcripts: list[dict], system: str, goal: str) -> dict:
+def run_one(compare_id: str, study_id: int, spec: str, transcripts: list[dict], system: str, goal: str,
+            meta: dict | None = None) -> dict:
     provider_name, model = parse_spec(spec)
     provider = providers.get(provider_name, model)
     run = tracing.Run("compare_model", study_id, provider.name, provider.model, prompts.PROMPT_VERSIONS["synthesize"],
-                      {"compare_id": compare_id, "transcripts": len(transcripts)},
+                      {"compare_id": compare_id, "transcripts": len(transcripts), **(meta or {})},
                       input_summary={"compare_id": compare_id, "transcripts": [t["label"] for t in transcripts]})
     started = time.perf_counter()
     with run:
@@ -133,7 +149,7 @@ def run_one(compare_id: str, study_id: int, spec: str, transcripts: list[dict], 
 
 
 def judge(compare_id: str, study_id: int, judge_spec: str, rows: list[dict], transcripts: list[dict],
-          glossary: list[dict], goal: str, tids: list[int], seed: int) -> dict:
+          glossary: list[dict], goal: str, tids: list[int], seed: int, meta: dict | None = None) -> dict:
     ok = [r for r in rows if not r["error"]]
     rng = random.Random(seed)
     order = ok[:]
@@ -147,9 +163,12 @@ def judge(compare_id: str, study_id: int, judge_spec: str, rows: list[dict], tra
     with db.session() as conn:
         pipeline.guard(conn, tids, prompts.JUDGE_COMPARE_SYSTEM + "\n" + user)
     provider_name, model = parse_spec(judge_spec)
-    jp = providers.get(provider_name, model)
+    if provider_name == "standin":
+        jp = StandinJudge(standin_judge.grade(outputs, transcripts, glossary))
+    else:
+        jp = providers.get(provider_name, model)
     run = tracing.Run("compare_judge", study_id, jp.name, jp.model, prompts.PROMPT_VERSIONS["judge_compare"],
-                      {"compare_id": compare_id, "outputs": len(outputs), "seed": seed},
+                      {"compare_id": compare_id, "outputs": len(outputs), "seed": seed, **(meta or {})},
                       input_summary={"compare_id": compare_id, "labels": list(labels)})
     with run:
         data = run.call("judge", jp, prompts.JUDGE_COMPARE_SYSTEM, user, prompts.JUDGE_COMPARE_SCHEMA,
@@ -190,10 +209,11 @@ def judge(compare_id: str, study_id: int, judge_spec: str, rows: list[dict], tra
 
 
 def run_compare(study_id: int, transcript_ids: list[int], specs: list[str], judge_spec: str | None = None,
-                goal: str = "", progress=None) -> dict:
+                goal: str = "", progress=None, meta: dict | None = None, seed: int | None = None) -> dict:
     if not specs:
         raise ValueError("Pick at least one model to compare.")
-    compare_id = db.now().replace(":", "").replace("-", "")[:15]
+    compare_id = db.now().replace(":", "").replace("-", "")[:15] + "-" + "".join(
+        random.choices(string.ascii_lowercase, k=4))
     with db.session() as conn:
         study, glossary, lessons = pipeline.study_settings(conn, study_id)
         ts = db.rows(conn, f"SELECT id, title, anon_text, anon_status FROM transcripts WHERE study_id = ? "
@@ -217,7 +237,7 @@ def run_compare(study_id: int, transcript_ids: list[int], specs: list[str], judg
         if progress:
             progress(i, steps, spec_name(spec))
         try:
-            rows.append(run_one(compare_id, study_id, spec, transcripts, system, goal))
+            rows.append(run_one(compare_id, study_id, spec, transcripts, system, goal, meta))
         except Exception as exc:
             rows.append({"spec": spec, "name": spec_name(spec), "error": f"{type(exc).__name__}: {exc}",
                          "cost_usd": 0, "input_tokens": 0, "output_tokens": 0, "checks": {}})
@@ -227,7 +247,7 @@ def run_compare(study_id: int, transcript_ids: list[int], specs: list[str], judg
             progress(len(specs), steps, f"judge: {spec_name(judge_spec)}")
         try:
             judge_info = judge(compare_id, study_id, judge_spec, rows, transcripts, glossary, goal, tids,
-                               seed=random.randrange(1_000_000))
+                               seed=random.randrange(1_000_000) if seed is None else seed, meta=meta)
         except Exception as exc:
             judge_error = f"{type(exc).__name__}: {exc}"
     total = sum(r.get("cost_usd", 0) for r in rows) + (judge_info["cost_usd"] if judge_info else 0)
@@ -235,7 +255,7 @@ def run_compare(study_id: int, transcript_ids: list[int], specs: list[str], judg
         "kind": "model_compare", "run_id": compare_id, "created_at": db.now(), "study_id": study_id,
         "provider": "compare", "model": ", ".join(r["name"] for r in rows),
         "settings": {"specs": specs, "judge": judge_spec or "", "transcripts": tids, "goal": goal,
-                     "characters": chars, "estimate_usd": estimate},
+                     "characters": chars, "estimate_usd": estimate, **(meta or {})},
         "scores": {}, "rows": rows, "judge": judge_info, "judge_error": judge_error,
         "total_cost_usd": round(total, 6), "spot_checks": [],
     }

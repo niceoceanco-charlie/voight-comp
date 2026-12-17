@@ -45,6 +45,12 @@ def main(argv: list[str] | None = None) -> None:
     a.add_argument("study", type=int)
     a.add_argument("items", nargs="+", help="Files or https:// links")
 
+    lp = sub.add_parser("loop", help="The improvement loop: run a round, see the scoreboard")
+    lp.add_argument("action", choices=["round", "status", "backlog"])
+    lp.add_argument("--change", default="", help="What you changed since the last round, in a few words")
+    lp.add_argument("--judge", default=None, help="Override the frozen judge, e.g. standin or anthropic:claude-fable-5-2")
+    lp.add_argument("--testset", default=None, help="Test set name in evals/testsets (default from evals/loop.json)")
+
     args = ap.parse_args(argv)
     db.init()
 
@@ -88,6 +94,25 @@ def main(argv: list[str] | None = None) -> None:
                 sys.exit("Add --study <id>. `voight studies` lists them.")
             _print_scores(evals.eval_corrections(args.study, args.provider, args.model, args.judge, args.judge_model,
                                                  args.split, not args.no_lessons))
+    elif args.cmd == "loop":
+        from . import loop
+
+        if args.action == "round":
+            r = loop.run_round(args.change, args.judge, None, args.testset)
+            spec = r["spec"]
+            print(f"Round {r['round']}: working {r['working'][spec].get('judge_average')}, "
+                  f"held out {r['held_out'][spec].get('judge_average')} -> {r['decision']}. {r['why']}")
+            print(f"Report: evals/rounds/{r['round']:02d}.md  Cost: ${r['cost_usd']:.4f}")
+            if r["trust_flag"]:
+                print("Judge trust:", r["trust_flag"])
+        elif args.action == "status":
+            for r in loop.scoreboard():
+                spec = r["spec"]
+                print(f"{r['round']:>3}  {r['decision']:<8} working {r['working'][spec].get('judge_average')}  "
+                      f"held out {r['held_out'][spec].get('judge_average')}  {r['judge_name']}  {r['change']}")
+        else:
+            new = loop.collect_backlog()
+            print(f"{len(new)} new item(s) in evals/backlog.md")
     elif args.cmd == "studies":
         with db.session() as conn:
             for r in db.rows(conn, "SELECT id, name, kind FROM studies WHERE kind != 'eval' ORDER BY id"):

@@ -1,0 +1,59 @@
+{
+  "name": "fictional",
+  "about": "Six fictional interviews that ship with Voight Comp: three job seekers (samples/) and three recruiters (evals/synthesis/). Made up, so they can live in a public repo. Use these to check the loop works; use a podcast test set for real rounds.",
+  "context": "Fictional test set for the improvement loop. Job seekers and in-house recruiters talk about applying, screening software and hearing back in 2026.",
+  "instructions": "Name themes in plain words. Call the screening software an ATS.",
+  "goal": "What makes applying and screening slow or unfair, for job seekers and for recruiters, and what would help?",
+  "glossary": [
+    {
+      "term": "ATS",
+      "meaning": "Applicant tracking system, the software employers use to collect and screen applications.",
+      "also_called": "applicant tracking system, Workday, Greenhouse",
+      "not_to_be_confused_with": "a job board"
+    },
+    {
+      "term": "knockout question",
+      "meaning": "A yes or no question on an application that rejects you automatically if you answer the wrong way.",
+      "also_called": "screener, screening question",
+      "not_to_be_confused_with": "an interview question"
+    },
+    {
+      "term": "ghosting",
+      "meaning": "When an employer stops replying with no answer either way.",
+      "also_called": "ghosted",
+      "not_to_be_confused_with": "a rejection"
+    },
+    {
+      "term": "req",
+      "meaning": "A job requisition: one approved opening a recruiter is hiring for.",
+      "also_called": "requisition, opening",
+      "not_to_be_confused_with": "a requirement"
+    }
+  ],
+  "sources": [
+    {
+      "file": "samples/interview_01_dana.txt",
+      "split": "working"
+    },
+    {
+      "file": "samples/interview_02_luis.txt",
+      "split": "working"
+    },
+    {
+      "file": "samples/interview_03_renee.txt",
+      "split": "held_out"
+    },
+    {
+      "file": "evals/synthesis/recruiter_a.txt",
+      "split": "working"
+    },
+    {
+      "file": "evals/synthesis/recruiter_b.txt",
+      "split": "working"
+    },
+    {
+      "file": "evals/synthesis/recruiter_c.txt",
+      "split": "held_out"
+    }
+  ]
+}

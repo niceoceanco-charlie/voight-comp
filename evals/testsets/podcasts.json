@@ -1,0 +1,34 @@
+{
+  "name": "podcasts",
+  "about": "Your real test set: public podcast episodes about hiring and recruiting. Add episode links (an Apple Podcasts or YouTube episode page, or a direct MP3 link), about 6 to 8 of them, and mark 2 as held_out. Voight Comp downloads the audio and transcribes it on your Mac. The transcripts stay in data/, which git ignores, so nothing copyrighted goes into the repo.",
+  "context": "Public podcast episodes where recruiters, HR leaders and hiring managers talk about hiring in 2026.",
+  "instructions": "Name themes in plain words. Keep the job seeker's point of view: what should someone looking for work do differently?",
+  "goal": "What do hiring leaders say actually gets a candidate noticed and hired in 2026, and what wastes their time?",
+  "glossary": [
+    {
+      "term": "ATS",
+      "meaning": "Applicant tracking system, the software employers use to collect and screen applications.",
+      "also_called": "applicant tracking system, Workday, Greenhouse",
+      "not_to_be_confused_with": "a job board"
+    },
+    {
+      "term": "knockout question",
+      "meaning": "A yes or no question on an application that rejects you automatically if you answer the wrong way.",
+      "also_called": "screener, screening question",
+      "not_to_be_confused_with": "an interview question"
+    },
+    {
+      "term": "ghosting",
+      "meaning": "When an employer stops replying with no answer either way.",
+      "also_called": "ghosted",
+      "not_to_be_confused_with": "a rejection"
+    },
+    {
+      "term": "req",
+      "meaning": "A job requisition: one approved opening a recruiter is hiring for.",
+      "also_called": "requisition, opening",
+      "not_to_be_confused_with": "a requirement"
+    }
+  ],
+  "sources": []
+}

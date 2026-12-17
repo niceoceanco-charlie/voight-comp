@@ -1,0 +1,92 @@
+"""The improvement loop and the stand-in judge. No model calls."""
+from voight_comp import loop, standin_judge
+
+TRANSCRIPTS = [
+    {"label": "T1", "text": "The ATS rejected me after a knockout question about relocation. I hate the knockout questions."},
+    {"label": "T2", "text": "The recruiter was ghosting me for weeks. Ghosting after a final round is the worst."},
+]
+GLOSSARY = [{"term": "knockout question", "also_called": "screening question"},
+            {"term": "ghosting", "also_called": ""}]
+
+
+def good_output():
+    return {
+        "label": "A",
+        "themes": [
+            {"name": "Knockout questions reject people", "description": "",
+             "quotes": ["after a knockout question about relocation", "I hate the knockout questions"]},
+            {"name": "Recruiters ghosting candidates", "description": "",
+             "quotes": ["The recruiter was ghosting me for weeks", "Ghosting after a final round is the worst"]},
+        ],
+        "insights": [{"statement": "Candidates resent the knockout question on relocation",
+                      "quotes": ["after a knockout question about relocation"]}],
+        "opportunities": ["How might we tell candidates why a knockout question rejected them?",
+                          "How might we stop ghosting after a final round?"],
+    }
+
+
+def bad_output():
+    return {
+        "label": "B",
+        "themes": [{"name": "i'm / like / told", "description": "", "quotes": ["I hate the knockout questions"]}],
+        "insights": [{"statement": "2 quotes from 1 source", "quotes": ["I hate the knockout questions"]}],
+        "opportunities": ["How might we address i'm?"],
+    }
+
+
+def test_standin_rewards_specific_output():
+    good = standin_judge.grade_output(good_output(), TRANSCRIPTS, GLOSSARY)
+    bad = standin_judge.grade_output(bad_output(), TRANSCRIPTS, GLOSSARY)
+    assert good["specificity"][0] == 5 and good["glossary_use"][0] == 5 and good["coverage"][0] == 5
+    assert bad["specificity"][0] < 3
+    for pattern in ("[theme name is a word list]", "[template insight]", "[vague opportunity]"):
+        assert pattern in bad["specificity"][1]
+    assert "[theme with fewer than 2 quotes]" in bad["theme_support"][1]
+    assert "[transcript not covered] T2" in bad["coverage"][1]
+
+
+def test_standin_grade_shape_matches_model_judge():
+    out = standin_judge.grade([good_output(), bad_output()], TRANSCRIPTS, GLOSSARY)
+    row = out["grades"][1]
+    for k in standin_judge.KEYS:
+        assert 1 <= row[k] <= 5 and isinstance(row[k + "_why"], str)
+    assert row["worst"] in standin_judge.KEYS
+
+
+def _row(score, why):
+    return {"name": "No model", "judge": {"scores": {"specificity": score}, "why": {"specificity": why}}}
+
+
+def test_failure_patterns_split_multi_pattern_reasons():
+    res = [{"rows": [_row(2, "[theme name is a word list] 3 of 6. [template insight] 6 of 6."),
+                     _row(5, "[vague opportunity] should be ignored, grade is high"),
+                     _row(1, "A model judge's own words")]}]
+    pats = {p["pattern"]: p for p in loop.failure_patterns(res)}
+    assert set(pats) == {"theme name is a word list", "template insight", "low specificity"}
+    assert pats["template insight"]["examples"][0]["why"] == "6 of 6."
+
+
+def _entry(n, w, h, decision="keep", fp="abc"):
+    return {"round": n, "judge_fingerprint": fp, "decision": decision,
+            "working": {"scripts": {"judge_average": w}}, "held_out": {"scripts": {"judge_average": h}}}
+
+
+def test_decide_keep_revert_baseline():
+    assert loop.decide(_entry(1, 3, 3), [], "scripts", 0)[0] == "baseline"
+    board = [_entry(1, 3.0, 3.0, "baseline"), _entry(2, 2.5, 2.5, "revert")]
+    # compares with the last kept or baseline round, not the reverted one
+    assert loop.decide(_entry(3, 3.2, 3.0), board, "scripts", 0)[0] == "keep"
+    assert loop.decide(_entry(3, 3.0, 3.5), board, "scripts", 0)[0] == "revert"
+    verdict, why = loop.decide(_entry(3, 3.5, 2.8), board, "scripts", 0)
+    assert verdict == "revert" and "Held-out dropped" in why
+    assert loop.decide(_entry(3, 3.5, 2.9), board, "scripts", 0.1)[0] == "keep"
+
+
+def test_decide_only_compares_rounds_from_the_same_judge():
+    board = [_entry(1, 4.0, 4.0, "baseline", fp="fable")]
+    assert loop.decide(_entry(2, 2.0, 2.0, fp="standin"), board, "scripts", 0)[0] == "baseline"
+
+
+def test_fingerprint_changes_with_judge():
+    assert loop.judge_fingerprint("standin") != loop.judge_fingerprint("anthropic:claude-fable-5-2")
+    assert loop.judge_fingerprint("standin") == loop.judge_fingerprint("standin")

@@ -561,6 +561,56 @@ def compare_run(body: CompareIn):
     return {"job": job_id}
 
 
+# ---------------------------------------------------------------- improvement loop
+
+
+@app.get("/api/loop")
+def loop_board():
+    from . import loop
+
+    cfg = loop.settings()
+    return {"settings": cfg, "rounds": loop.scoreboard(), "judge_name": compare.spec_name(cfg["judge"]),
+            "testsets": sorted(p.stem for p in (loop.root() / "testsets").glob("*.json"))}
+
+
+@app.get("/api/loop/report/{n}")
+def loop_report(n: int):
+    from . import loop
+
+    path = loop.rounds_dir() / f"{n:02d}.md"
+    if not path.exists():
+        raise HTTPException(404, "No report for that round.")
+    return {"round": n, "markdown": path.read_text()}
+
+
+class RoundIn(BaseModel):
+    change: str = ""
+    judge: str = ""
+    testset: str = ""
+
+
+@app.post("/api/loop/round")
+def loop_round(body: RoundIn):
+    from . import loop
+
+    job_id = start_job("Improvement round", [], None)
+    job = JOBS[job_id]
+    job["total"] = 2
+
+    def work():
+        try:
+            job["results"].append(loop.run_round(body.change, body.judge or None, None, body.testset or None))
+            job["status"] = "done"
+        except Exception as exc:
+            traceback.print_exc()
+            job["errors"].append(str(exc))
+            job["status"] = "failed"
+        job["done"], job["current"] = job["total"], ""
+
+    threading.Thread(target=work, daemon=True).start()
+    return {"job": job_id}
+
+
 class SpotIn(BaseModel):
     file: str
     spec: str
