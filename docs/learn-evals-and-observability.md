@@ -67,7 +67,7 @@ Run **Compare** in the Evals tab with all three ticked. Same transcripts, same s
 
 ## Try this first
 
-1. Load the demo (`uv run voight demo --run scripts`), open Evals, run **Anonymizer**. Open the result and read the one it missed.
+1. Load the demo (`uv run python -m voight_comp demo --run scripts`), open Evals, run **Anonymizer**. Open the result and read the one it missed.
 2. Run **Compare** with No model and Ollama ticked. Read both columns.
 3. In the demo study, correct three things in Findings, then run **Your corrections** twice, with and without lessons.
 4. Open **Runs**, open the latest run, and read one prompt end to end. Find your glossary and lessons in it.

@@ -20,6 +20,6 @@ The later plan is to have a search agent find HR and recruiting podcasts and fee
 
 - `transcripts.source_kind` is `interview`, `podcast` or `other`. Pick it in the Sources tab or pass it with an upload.
 - `transcripts.source_url` keeps the episode link; `published_at` keeps its date (filled in automatically for podcast and video links), so findings can be sorted by how recent they are.
-- `uv run voight add <study number> <link> <link> ...` adds a batch (links are marked as podcasts; `uv run voight studies` lists study numbers) from the command line, which is how another tool would call it.
+- `uv run python -m voight_comp add <study number> <link> <link> ...` adds a batch (links are marked as podcasts; `uv run python -m voight_comp studies` lists study numbers) from the command line, which is how another tool would call it.
 
 Public podcasts don't hold private data, but they still go through the anonymizer; approve them on the Review screen as usual.

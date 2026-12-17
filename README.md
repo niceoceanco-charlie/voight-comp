@@ -37,14 +37,14 @@ Follow [docs/setup-mac-mini.md](docs/setup-mac-mini.md). It has every click and 
 
 Run these from the Voight Comp folder:
 
-- `uv run voight serve` starts the app.
-- `uv run voight demo --run scripts` loads the demo study and runs it.
-- `uv run voight studies` lists studies and their numbers.
-- `uv run voight add 1 a.txt b.m4a https://example.com/episode` adds files or links to study 1.
-- `uv run voight eval anonymize` scores the anonymizer.
-- `uv run voight eval synthesis --provider ollama` scores the fixed study with a local model.
-- `uv run voight eval compare --models scripts,ollama,anthropic:claude-sonnet-5-5` compares models side by side.
-- `uv run voight eval corrections --study 1 --provider ollama --judge anthropic` checks whether your corrections stuck.
+- `uv run python -m voight_comp serve` starts the app.
+- `uv run python -m voight_comp demo --run scripts` loads the demo study and runs it.
+- `uv run python -m voight_comp studies` lists studies and their numbers.
+- `uv run python -m voight_comp add 1 a.txt b.m4a https://example.com/episode` adds files or links to study 1.
+- `uv run python -m voight_comp eval anonymize` scores the anonymizer.
+- `uv run python -m voight_comp eval synthesis --provider ollama` scores the fixed study with a local model.
+- `uv run python -m voight_comp eval compare --models scripts,ollama,anthropic:claude-sonnet-5-5` compares models side by side.
+- `uv run python -m voight_comp eval corrections --study 1 --provider ollama --judge anthropic` checks whether your corrections stuck.
 - `uv run pytest` runs the test suite.
 
 ## License

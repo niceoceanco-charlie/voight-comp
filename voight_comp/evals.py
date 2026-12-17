@@ -15,7 +15,7 @@ from pathlib import Path
 from . import anonymize as anon
 from . import config, db, pipeline, prompts, providers, tracing
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = config.project_root()
 EVALS_DIR = ROOT / "evals"
 
 

@@ -124,7 +124,7 @@ def main(argv: list[str] | None = None) -> None:
 def load_demo() -> int:
     from . import pipeline
 
-    root = Path(__file__).resolve().parent.parent / "samples"
+    root = config.project_root() / "samples"
     spec = json.loads((root / "study.json").read_text())
     sid = pipeline.create_study(spec["name"], "interviews", spec.get("context", ""), spec.get("instructions", ""))
     with db.session() as conn:

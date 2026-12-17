@@ -51,15 +51,15 @@ This downloads Python 3.13 and the packages Voight Comp uses, a few hundred MB i
 
 Load the demo study (three fictional interviews) and run it with the no-model option:
 ```bash
-uv run voight demo --run scripts
+uv run python -m voight_comp demo --run scripts
 ```
 
 Start the app:
 ```bash
-uv run voight serve
+uv run python -m voight_comp serve
 ```
 
-Open **http://localhost:8787** in your browser and pick **Demo: job seekers and screening software** in the study menu at the top. Leave Terminal open while you use the app; press **Ctrl + C** there to stop it. Next time, you only need `cd` into the folder and `uv run voight serve`.
+Open **http://localhost:8787** in your browser and pick **Demo: job seekers and screening software** in the study menu at the top. Leave Terminal open while you use the app; press **Ctrl + C** there to stop it. Next time, you only need `cd` into the folder and `uv run python -m voight_comp serve`.
 
 ## 4. Local models with Ollama
 
@@ -83,7 +83,7 @@ Pick one:
 - **Sign in (easiest):** in Terminal, run `ant auth login` and follow the browser page. That uses a Claude Console account, which is separate from your claude.ai account. If `ant` isn't found, use the key instead.
 - **API key:** go to **console.anthropic.com**, then **API Keys**, then **Create Key** *(check on your screen)*. In the `voight-comp` folder, copy `.env.example` to a new file named `.env` and paste the key after `ANTHROPIC_API_KEY=`.
 
-Restart Voight Comp (Ctrl + C, then `uv run voight serve`). The **Claude** light turns on. Claude costs money per use; the Runs tab shows the cost of every call.
+Restart Voight Comp (Ctrl + C, then `uv run python -m voight_comp serve`). The **Claude** light turns on. Claude costs money per use; the Runs tab shows the cost of every call.
 
 ## 6. Langfuse (optional, for learning observability)
 
@@ -132,6 +132,11 @@ The header shows how much space media uses and how much is free. To delete origi
 ## Testing your own transcript
 
 Test your real transcripts on your Mac, in this app. Don't upload them to a Claude chat: a chat sends the raw text to a cloud model before anything is anonymized. In Voight Comp, add the file, check the Review screen, approve, then run with **Ollama** first.
+
+## If something goes wrong
+
+- **`ModuleNotFoundError: No module named 'voight_comp'`**: this happens with the short `voight` command on some Macs, most likely because Python 3.13 skips the small link file that points it at this folder when macOS has marked that file hidden. Run commands as `uv run python -m voight_comp ...` from the Voight Comp folder, as this guide does; that form doesn't need the link file.
+- **`command not found: uv`**: quit and reopen Terminal, or run `source $HOME/.local/bin/env`.
 
 ## Limits worth knowing
 

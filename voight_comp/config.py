@@ -21,6 +21,24 @@ def _load_dotenv(path: Path) -> None:
 _load_dotenv(Path.cwd() / ".env")
 
 
+def project_root() -> Path:
+    """The Voight Comp folder (holds samples/ and evals/).
+
+    Works whether the package is installed editable (code runs from the folder) or not
+    (code runs from .venv/site-packages, so we look at the folder you ran the command from).
+    """
+    if get("VOIGHT_HOME"):
+        return Path(get("VOIGHT_HOME")).expanduser().resolve()
+    here = Path(__file__).resolve().parent.parent
+    if (here / "evals").is_dir() and (here / "samples").is_dir():
+        return here
+    cwd = Path.cwd()
+    for folder in (cwd, *cwd.parents):
+        if (folder / "evals").is_dir() and (folder / "samples").is_dir() and (folder / "pyproject.toml").exists():
+            return folder
+    return here
+
+
 def get(name: str, default: str = "") -> str:
     return os.environ.get(name, default)
 
