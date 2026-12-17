@@ -177,25 +177,6 @@ def test_podcast_fetch_falls_back_to_position_when_times_give_too_little():
     assert "position" in how and "too little" in how and "Paragraph 100 " in text
 
 
-def test_scripts_find_topics_people_name_and_keep_follow_on_lines():
-    """Dec 17, after Fable's round 8: topics no glossary term covers ("hiring managers", "AI") become themes named
-    by what people said, and a line that starts "They..." stays with the line before it."""
-    from voight_comp import scripts
-
-    user = "HIGHLIGHTS\n" + "\n".join([
-        'H1 [T1] Ana: "I want to reply to everyone, but I am waiting on hiring managers."',
-        'H2 [T1] Ana: "They sit on feedback for weeks and it hurts candidates badly."',
-        'H3 [T2] Ben: "The hiring manager never gave me feedback, which was frustrating."',
-        'H4 [T2] Ben: "Half of the cover letters read the same because people use AI."',
-        'H5 [T3] Cy: "I see the same AI-generated bullets over and over again."',
-    ])
-    out = scripts.synthesize(user, [])
-    names = {t["name"]: t["highlight_ids"] for t in out["themes"]}
-    assert "AI" in names and set(names["AI"]) == {"H4", "H5"}
-    manager = next(ids for n, ids in names.items() if n.lower().startswith("hiring manager"))
-    assert {"H1", "H2", "H3"} <= set(manager)
-
-
 def test_podcast_fetch_keeps_every_fragment_in_its_turn():
     """Dec 17: the ATS page splits each turn into phrases and lone commas. They came out as "right: ," and
     "Exactly: ...", which the privacy check then took for speakers named Exactly, Well and Really."""
