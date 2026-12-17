@@ -38,10 +38,27 @@ def sentiment(text: str) -> tuple[str, float]:
     return ("mixed", c) if abs(c) > 0.15 else ("neutral", c)
 
 
+# Words that say nothing about a theme: speech filler, pronoun contractions and vague verbs. Without these,
+# themes come out named "I'm / like / told".
+SPEECH_FILLER = set("""
+i'm i've i'd i'll it's that's there's don't didn't doesn't can't won't isn't wasn't you're we're they're
+like just really actually honestly basically literally maybe kind sort pretty lot lots thing things stuff
+told tell said say says saying know think thought feel felt mean guess want wants wanted make makes made
+get gets got getting go goes going went come came take takes took look looks looked people person half
+way time times day days week weeks year years right good bad sure yeah okay ok um uh oh well also even
+""".split())
+
+
+def _stop_words():
+    from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
+
+    return sorted(ENGLISH_STOP_WORDS | SPEECH_FILLER)
+
+
 def _vectorizer(**kw):
     from sklearn.feature_extraction.text import TfidfVectorizer
 
-    return TfidfVectorizer(stop_words="english", token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z'-]{2,}\b",
+    return TfidfVectorizer(stop_words=_stop_words(), token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z'-]{2,}\b",
                            preprocessor=lambda s: TOKEN.sub(" ", s.lower()), **kw)
 
 
@@ -158,13 +175,18 @@ def synthesize(user: str) -> dict:
         words = vec.get_feature_names_out()
         topics = []
         for comp in model.components_:
+            order = [words[idx] for idx in comp.argsort()[::-1]]
             picked: list[str] = []
-            for idx in comp.argsort()[::-1]:
-                w = words[idx]
+            for w in order:
                 if not any(w in p or p in w for p in picked):
                     picked.append(w)
                 if len(picked) == 3:
                     break
+            # Lead with the strongest two-word phrase, if one ranks near the top: "knockout questions" says
+            # more than "knockout".
+            phrase = next((w for w in order[:8] if " " in w), None)
+            if phrase:
+                picked = [phrase] + [w for w in picked if w not in phrase and phrase.find(w) < 0][:2]
             topics.append(picked)
         assign = weights.argmax(axis=1)
     except ValueError:
@@ -174,7 +196,7 @@ def synthesize(user: str) -> dict:
         members = [hl[i] for i in range(len(hl)) if assign[i] == t]
         if not members:
             continue
-        name = " / ".join(top_words)
+        name = _theme_name(top_words)
         ids = [h for h, _, _ in members]
         sources = sorted({src for _, src, _ in members})
         themes.append({"name": name.capitalize(), "description": f"Quotes that share the words: {', '.join(top_words)}.",
@@ -187,6 +209,15 @@ def synthesize(user: str) -> dict:
                      "description": "Template only: no model was used.", "insight_numbers": [len(insights)],
                      "impact": "medium"})
     return {"themes": themes, "insights": insights, "opportunities": opps}
+
+
+def _theme_name(top_words: list[str]) -> str:
+    """A readable name from the topic's top terms: "Knockout questions and rejection", not "knockout / rejection"."""
+    if not top_words:
+        return "General"
+    if len(top_words) == 1:
+        return top_words[0]
+    return f"{top_words[0]} and {top_words[1]}"
 
 
 def _similarity(a: str, b: str) -> float:
