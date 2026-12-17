@@ -390,5 +390,72 @@
         "count": 1
       }
     ]
+  },
+  {
+    "round": 6,
+    "at": "2026-12-17T03:23:23+00:00",
+    "commit": "d5688de",
+    "change": "Insights: replace 'N quotes from M sources' with how many transcripts raise the theme, their tone, and the glossary terms its quotes use",
+    "testset": "fictional",
+    "spec": "scripts",
+    "specs": [
+      "scripts"
+    ],
+    "judge": "standin",
+    "judge_name": "Stand-in judge (rules, not a model)",
+    "judge_real": false,
+    "judge_fingerprint": "2b5c6b30db",
+    "n_working": 4,
+    "n_held_out": 2,
+    "working": {
+      "scripts": {
+        "judge_average": 4.6,
+        "judge": {
+          "theme_support": 5,
+          "insight_support": 5,
+          "coverage": 5,
+          "specificity": 4,
+          "glossary_use": 4
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "held_out": {
+      "scripts": {
+        "judge_average": 4.4,
+        "judge": {
+          "theme_support": 5,
+          "insight_support": 4,
+          "coverage": 5,
+          "specificity": 4,
+          "glossary_use": 4
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "files": {
+      "working": "compare-models-20261217T032322-rmwk.json",
+      "held_out": "compare-models-20261217T032323-puvk.json"
+    },
+    "cost_usd": 0.0,
+    "decision": "keep",
+    "why": "Working 3.60 to 4.60, held-out 3.80 to 4.40 (round 3).",
+    "trust": {
+      "rounds": []
+    },
+    "trust_flag": "",
+    "patterns": []
   }
 ]

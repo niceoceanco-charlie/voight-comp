@@ -65,7 +65,7 @@ def test_compare_runs_blind_judge_and_spot_check(monkeypatch):
     prompt = FakeJudge.seen[0]
     assert "OUTPUT A" in prompt and "OUTPUT B" in prompt
     for word in ("scripts", "Ollama", "Opus", "Qwen"):
-        assert word not in prompt
+        assert not re.search(rf"\b{word}\b", prompt)  # whole words: "transcripts" is fine
 
     # Grades went back to the right model: whichever spec got label A scored 5.
     labels = res["judge"]["labels"]
