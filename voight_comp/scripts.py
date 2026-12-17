@@ -158,10 +158,8 @@ def combine(user: str) -> dict:
     return {"summary": " ".join(summaries)[:1500], "participant": "Participant", "key_points": points[:7]}
 
 
-def synthesize(user: str, glossary: list[str] | None = None) -> dict:
-    hl = [(m.group(1), m.group(2), m.group(5)) for m in QUOTE_LINE.finditer(user.split("HIGHLIGHTS", 1)[-1])]
-    if not hl:
-        return {"themes": [], "insights": [], "opportunities": []}
+def _word_clusters(hl: list[tuple[str, str, str]]) -> list[tuple[list[str], list[tuple[str, str, str]]]]:
+    """Group quotes by shared words (NMF). Used only for quotes no glossary term covers."""
     quotes = [q for _, _, q in hl]
     k = max(1, min(6, len(hl) // 4))
     try:
@@ -191,28 +189,139 @@ def synthesize(user: str, glossary: list[str] | None = None) -> dict:
         assign = weights.argmax(axis=1)
     except ValueError:
         topics, assign = [["general"]], [0] * len(hl)
-    themes, insights, opps = [], [], []
+    out = []
     for t, top_words in enumerate(topics):
         members = [hl[i] for i in range(len(hl)) if assign[i] == t]
-        if not members:
+        if len(members) >= 2:
+            out.append((top_words, members))
+    return out
+
+
+CONTACT = re.compile(r"\b(reach|contact|call|text|email) me\b|\[PHONE_\d+\]", re.I)
+NUMBERS = ("three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen twenty thirty forty fifty "
+           "sixty seventy eighty ninety hundred half").split()
+DETAIL = re.compile(r"\b((?:\d[\d,.]*%?|" + "|".join(NUMBERS) + r")(?:\s+(?:hundred|thousand|percent))?"
+                    r"\s+(?:of\s+the\s+)?[a-z]{3,}(?:\s+(?:later|ago|each|per\s+[a-z]+))?)", re.I)
+
+
+def glossary_entries(system: str) -> list[dict]:
+    """The study's glossary from the prompt: each term as written, plus what people also call it."""
+    section = system.split("GLOSSARY", 1)[1].split("\n\n", 1)[0] if "GLOSSARY" in system else ""
+    out = []
+    for m in re.finditer(r"^- ([^:\n(]+)(.*)$", section, re.M):
+        aliases = re.search(r"people also say: ([^)]*)\)", m.group(2))
+        out.append({"term": m.group(1).strip(),
+                    "aliases": [a.strip() for a in aliases.group(1).split(",") if a.strip()] if aliases else []})
+    return out
+
+
+def _mentions(entry: dict, text: str) -> bool:
+    for name in [entry["term"]] + entry["aliases"]:
+        ws = name.lower().split()
+        last = re.escape(ws[-1]) + r"(?:s|es|ed)?"
+        if ws[-1].endswith("ing") and len(ws[-1]) > 5:  # "ghosting" also matches "ghosted", "ghosts"
+            last = f"(?:{last}|{re.escape(ws[-1][:-3])}(?:ed|s)?)"
+        pattern = r"\b" + r"\s+".join([re.escape(w) for w in ws[:-1]] + [last]) + r"\b"
+        if re.search(pattern, text.lower()):
+            return True
+    return False
+
+
+def _sharpest(quotes: list[str], max_words: int = 14) -> tuple[str, float]:
+    """The most strongly felt clause in a set of quotes, trimmed: the line a theme's opportunity answers."""
+    best, score = "", 1.0
+    for q in quotes:
+        for part in re.split(r",\s*(?:and|but|so|because)\s+|;\s+|(?<=[.!?])\s+", q):
+            part = part.strip().rstrip(".!?,")
+            if len(part.split()) < 4:
+                continue
+            c = sentiment(part)[1]
+            if c < score:
+                best, score = part, c
+    if not best and quotes:
+        best = quotes[0].rstrip(".!?")
+    ws = best.split()
+    return (" ".join(ws[:max_words]) + ("..." if len(ws) > max_words else "")), score
+
+
+def _details(quotes: list[str], k: int = 3) -> list[str]:
+    stop = set(_stop_words())
+    found: list[str] = []
+    for q in quotes:
+        for m in DETAIL.finditer(q):
+            d = m.group(1).lower()
+            if d.split()[-1] in stop:
+                continue
+            if d not in found:
+                found.append(d)
+    return found[:k]
+
+
+def synthesize(user: str, glossary=None) -> dict:
+    """Themes by topic, not by shared words. Your glossary terms are the topics: every term two or more quotes
+    use becomes a theme. Quotes no term covers are grouped by shared words, as before. Contact lines (a phone
+    number, "reach me at...") are left out. Each opportunity answers the theme's most strongly felt line."""
+    hl = [(m.group(1), m.group(2), m.group(5)) for m in QUOTE_LINE.finditer(user.split("HIGHLIGHTS", 1)[-1])]
+    if not hl:
+        return {"themes": [], "insights": [], "opportunities": []}
+    entries = [g if isinstance(g, dict) else {"term": g, "aliases": []} for g in (glossary or [])]
+    usable = [h for h in hl if not (CONTACT.search(h[2]) and sentiment(h[2])[0] != "negative")]
+    n = len({src for _, src, _ in hl})
+
+    groups: list[tuple] = []  # (name, description, members, named by its own line)
+    left = list(usable)
+    by_count = sorted(entries, key=lambda e: -sum(_mentions(e, q) for _, _, q in usable))
+    for e in by_count:
+        members = [h for h in usable if _mentions(e, h[2])]
+        if len(members) < 2:
             continue
-        name = _theme_name(top_words)
+        also = f" (or {', '.join(e['aliases'])})" if e["aliases"] else ""
+        groups.append((e["term"][0].upper() + e["term"][1:], f"Quotes that mention {e['term']}{also}.", members, False))
+        left = [h for h in left if h not in members]
+    if len(groups) < 6 and len(left) >= 4:
+        for top_words, members in _word_clusters(left)[: 6 - len(groups)]:
+            # No glossary term covers these, so name the group by its most strongly felt line, not by words
+            # that happen to co-occur ("Read review and hope" said nothing).
+            line, feel = _sharpest([q for _, _, q in members], max_words=8)
+            line = line.rstrip(".")
+            if abs(feel) < 0.1:  # a flat line (a job title, a date) is not a theme worth naming
+                continue
+            groups.append((line[0].upper() + line[1:], f"Quotes that share the words: {', '.join(top_words)}.", members,
+                           True))
+
+    themes, insights, opps, used_lines = [], [], [], set()
+    for name, description, members, by_line in groups[:6]:
         ids = [h for h, _, _ in members]
+        quotes = [q for _, _, q in members]
         sources = sorted({src for _, src, _ in members})
-        themes.append({"name": name.capitalize(), "description": f"Quotes that share the words: {', '.join(top_words)}.",
+        # Each theme gets its own sharpest line, so two themes don't answer the same complaint.
+        line, feel = _sharpest([q for q in quotes if not any(u in q for u in used_lines)] or quotes)
+        used_lines.add(line.rstrip("."))
+        details = _details(quotes)
+        themes.append({"name": name, "description": f"{description} In {len(sources)} of {n} transcripts.",
                        "highlight_ids": ids})
-        feel = [sentiment(q)[0] for _, _, q in members]
-        tone = max(("negative", "positive", "mixed", "neutral"), key=feel.count)
-        terms = [g for g in (glossary or []) if g and any(g in q.lower() for _, _, q in members)]
-        statement = (f"{len(sources)} of the transcripts bring up {name.lower()}, mostly in a {tone} way"
-                     + (f", in your terms: {', '.join(terms)}." if terms else "."))
+        statement = f"{name} comes up in {len(sources)} of {n} transcripts"
+        statement += (f", with specifics like {', '.join(details)}" if details else "")
+        if by_line:
+            others = [q for q in quotes if line.rstrip(".") not in q]
+            statement += f". Said alongside: \"{_sharpest(others, 12)[0]}\"" if others else "."
+        else:
+            statement += f". The sharpest line: \"{line}\""
         insights.append({"statement": statement,
-                         "why_it_matters": "Counted, not interpreted: no model was used.",
+                         "why_it_matters": "Found by rules, not interpreted: no model was used.",
                          "confidence": "high" if len(sources) >= 3 else "medium" if len(sources) == 2 else "low",
-                         "theme": name.capitalize(), "highlight_ids": ids[:6]})
-        opps.append({"how_might_we": f"How might we address {top_words[0]}?",
-                     "description": "Template only: no model was used.", "insight_numbers": [len(insights)],
-                     "impact": "medium"})
+                         "theme": name, "highlight_ids": ids[:6]})
+        topic = name if name[:2].isupper() else name[0].lower() + name[1:]
+        if by_line:
+            hmw = f"How might we respond when people say \"{line}\"?"
+        elif feel < -0.05:
+            hmw = f"How might we change {topic} so people stop saying \"{line}\"?"
+        elif feel > 0.3:
+            hmw = f"How might we do more of what works in {topic}, like \"{line}\"?"
+        else:
+            hmw = f"How might we help with {topic}, where people say \"{line}\"?"
+        opps.append({"how_might_we": hmw, "description": "Built from the theme's most strongly felt line; no model was used.",
+                     "insight_numbers": [len(insights)], "impact": "high" if len(sources) >= 3 else "medium"})
     return {"themes": themes, "insights": insights, "opportunities": opps}
 
 
@@ -262,9 +371,10 @@ def complete(system: str, user: str, schema: dict) -> dict:
     section = system.split("GLOSSARY", 1)[1].split("\n\n", 1)[0] if "GLOSSARY" in system else ""
     glossary = [m.group(1).strip().lower() for m in re.finditer(r"^- ([^:\n(]+)", section, re.M)]
     if "highlights" in keys:
+        glossary = glossary + [a.lower() for e in glossary_entries(system) for a in e["aliases"]]
         return transcript(user, glossary)
     if "themes" in keys:
-        return synthesize(user, glossary)
+        return synthesize(user, glossary_entries(system))
     if "answer" in keys:
         return ask(user)
     if "score" in keys:

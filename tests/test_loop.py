@@ -98,3 +98,21 @@ def test_standin_v2_catches_glued_theme_names():
     g = standin_judge.grade_output(out, TRANSCRIPTS, GLOSSARY)
     assert "[theme name not a phrase from its quotes]" in g["specificity"][1]
     assert "not a phrase" not in standin_judge.grade_output(good_output(), TRANSCRIPTS, GLOSSARY)["specificity"][1]
+
+
+def test_scripts_themes_follow_glossary_topics_and_skip_contact_lines():
+    from voight_comp import scripts
+
+    user = "HIGHLIGHTS\n" + "\n".join([
+        'H1 [T1] (x) P1: "The knockout questions rejected me in eleven minutes and I hate it."',
+        'H2 [T2] (x) P2: "Another knockout question asked about relocation, which felt unfair."',
+        'H3 [T1] (x) P1: "I got ghosted after the final round, which was awful."',
+        'H4 [T2] (x) P2: "They ghosted me for three weeks."',
+        'H5 [T1] (x) P1: "You can reach me at [PHONE_1] if you want to follow up."',
+    ])
+    gl = [{"term": "knockout question", "aliases": []}, {"term": "ghosting", "aliases": []}]
+    out = scripts.synthesize(user, gl)
+    names = [t["name"] for t in out["themes"]]
+    assert names[:2] == ["Knockout question", "Ghosting"] or set(names[:2]) == {"Knockout question", "Ghosting"}
+    assert all("H5" not in t["highlight_ids"] for t in out["themes"])
+    assert all("address" not in o["how_might_we"] for o in out["opportunities"])
