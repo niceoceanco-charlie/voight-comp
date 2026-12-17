@@ -46,7 +46,8 @@ def main(argv: list[str] | None = None) -> None:
     a.add_argument("items", nargs="+", help="Files or https:// links")
 
     lp = sub.add_parser("loop", help="The improvement loop: run a round, see the scoreboard")
-    lp.add_argument("action", choices=["round", "status", "backlog", "fetch"])
+    lp.add_argument("action", choices=["round", "status", "backlog", "fetch", "hide"])
+    lp.add_argument("word", nargs="?", default="", help="For hide: the name to hide in every source of the test set")
     lp.add_argument("--change", default="", help="What you changed since the last round, in a few words")
     lp.add_argument("--judge", default=None, help="Override the frozen judge, e.g. standin or anthropic:claude-fable-5-2")
     lp.add_argument("--testset", default=None, help="Test set name in evals/testsets (default from evals/loop.json)")
@@ -127,6 +128,18 @@ def main(argv: list[str] | None = None) -> None:
                           f"Approve each one again on its Review screen.")
                 else:
                     print(f"Added to the study 'Loop test set: {name}'. Approve each one on its Review screen before a round.")
+        elif args.action == "hide":
+            from . import pipeline
+
+            name = args.testset or loop.settings()["testset"]
+            if not args.word.strip():
+                raise SystemExit("Say which word, e.g.: uv run python -m voight_comp loop hide Chad --testset podcasts")
+            changed = pipeline.hide_everywhere(loop.study_for(name), args.word)
+            if changed:
+                print(f"Hid '{args.word}' in {', '.join(changed)}. They stay approved, since the only change is that "
+                      f"more is hidden. Run the round again.")
+            else:
+                print(f"'{args.word}' is already hidden everywhere it appears. Run the round again.")
         elif args.action == "round":
             r = loop.run_round(args.change, args.judge, None, args.testset)
             spec = r["spec"]
