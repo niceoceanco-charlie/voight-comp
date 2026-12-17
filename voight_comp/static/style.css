@@ -28,6 +28,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -appl
 .light::before { content: "●"; margin-right: 4px; color: #5a554c; }
 .light.on { color: #f3efe6; }
 .light.on::before { color: #6fd08c; }
+.light.bad { color: #f3efe6; }
+.light.bad::before { color: #e0705a; }
 
 nav { display: flex; gap: 2px; padding: 0 24px; background: #e6dfd1; border-bottom: 1px solid var(--line); overflow-x: auto; }
 nav button { height: auto; background: none; border: none; border-bottom: 3px solid transparent; border-radius: 0; padding: 11px 12px; color: var(--muted); white-space: nowrap; }

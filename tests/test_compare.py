@@ -114,3 +114,21 @@ def test_judge_schema_has_every_rubric_line():
     props = prompts.JUDGE_COMPARE_SCHEMA["properties"]["grades"]["items"]["properties"]
     for key, _, _ in prompts.RUBRIC:
         assert key in props and key + "_why" in props
+
+
+def test_estimate_matches_a_real_fable_judge_run():
+    """Dec 17 on Charlie's Mac: Fable judged 3 outputs of 1,533 characters for $0.0989."""
+    est = compare.estimate_cost(1533, ["scripts", "ollama:qwen3:8b", "anthropic:claude-haiku-5-5"],
+                                "anthropic:claude-fable-5-2")
+    assert 0.0989 <= est <= 0.0989 * 1.5
+    loop_round = sum(compare.estimate_cost(c, ["scripts"], "anthropic:claude-fable-5-2") for c in (4665, 2038))
+    assert loop_round < 0.15
+
+
+def test_langfuse_key_mixups_are_named_without_showing_keys():
+    from voight_comp import tracing
+
+    assert "swapped" in tracing._key_problem("sk-lf-abc", "pk-lf-abc")
+    assert "pk-lf-" in tracing._key_problem('"pk-lf-abc"', "sk-lf-abc")
+    assert tracing._key_problem("pk-lf-abc", "sk-lf-abc") == ""
+    assert "abc" not in tracing._key_problem("sk-lf-abc", "pk-lf-abc")

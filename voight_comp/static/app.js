@@ -42,11 +42,11 @@ async function loadStatus() {
   $("#engine").innerHTML = engineGroups().map((g) => `<optgroup label="${esc(g.label)}">${g.items.map((i) => `<option value="${esc(i.spec)}">${esc(i.name)}</option>`).join("")}</optgroup>`).join("");
   $("#engine").value = engineGroups().some((g) => g.items.some((i) => i.spec === prev)) ? prev : "scripts";
   const l = state.status;
-  const light = (on, label, tip) => `<span class="light ${on ? "on" : ""}" title="${esc(tip)}">${label}</span>`;
+  const light = (on, label, tip, bad) => `<span class="light ${on ? "on" : bad ? "bad" : ""}" title="${esc(tip)}">${label}</span>`;
   $("#lights").innerHTML =
     light(p.anthropic.ready, "Claude", p.anthropic.ready ? "Signed in" : "Add ANTHROPIC_API_KEY to .env, or run ant auth login") +
     light(p.ollama.ready, "Ollama", p.ollama.ready ? p.ollama.models.join(", ") : "Open the Ollama app") +
-    light(l.tracing.langfuse, "Langfuse", l.tracing.langfuse ? l.tracing.langfuse_url : "Optional: add Langfuse keys to .env") +
+    light(l.tracing.langfuse, "Langfuse", l.tracing.langfuse ? `Keys accepted by ${l.tracing.langfuse_url}` : l.tracing.langfuse_error || "Optional: add Langfuse keys to .env", !!l.tracing.langfuse_error) +
     light(l.name_finder, "Name finder", "spaCy model for names, companies and places");
   const s = l.storage;
   $("#storage").textContent = `Stored here: ${mb(s.media_bytes) || "0 MB"} of recordings and pictures, ${mb(s.database_bytes)} database. ${(s.disk_free_bytes / 1e9).toFixed(0)} GB free on this disk. Upload limit ${s.max_upload_mb} MB per file. Speech to text: ${l.whisper.backend} (${l.whisper.model}). Pictures: ${l.vision_model}.`;

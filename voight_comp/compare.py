@@ -57,8 +57,13 @@ def spec_name(spec: str) -> str:
 
 
 def estimate_cost(chars: int, specs: list[str], judge: str | None) -> float:
-    """A rough guess (about 4 characters per token) so the spend cap can stop a run before it starts.
-    The real cost is computed afterwards from the token counts each call reports."""
+    """A guess at a run's Claude cost (about 4 characters per token) so the spend cap can stop a run before it
+    starts. The real cost is computed afterwards from the token counts each call reports.
+
+    The judge numbers come from a real run (Dec 17: Fable judging 3 outputs of a 1,533-character transcript read
+    5,772 tokens and wrote 1,318, thinking included). Each output it grades adds about 1,500 tokens in and 450 out,
+    on top of about 1,000 in and 150 out of instructions. The total gets 20% added so a slightly long answer still
+    fits under the cap."""
     tokens_in = chars / 4
     total = 0.0
     for spec in specs:
@@ -67,13 +72,23 @@ def estimate_cost(chars: int, specs: list[str], judge: str | None) -> float:
             continue
         # summarize reads the transcript and writes about a third as much; synthesize reads the highlights.
         total += config.cost_usd(model or config.DEFAULT_ANTHROPIC_MODEL, int(tokens_in * 1.6 + 3000),
-                                 int(tokens_in * 0.5 + 6000))
+                                 int(tokens_in * 0.5 + 3000))
     if judge:
         provider, model = parse_spec(judge)
         if provider == "anthropic":
             total += config.cost_usd(model or config.DEFAULT_ANTHROPIC_MODEL,
-                                     int(tokens_in + len(specs) * 3000 + 2000), 8000)
-    return round(total, 4)
+                                     int(tokens_in + len(specs) * 1500 + 1000), len(specs) * 450 + 150)
+    return round(total * 1.2, 4)
+
+
+def source_chars(study_id: int, transcript_ids: list[int]) -> int:
+    """How many characters of approved, anonymized text these sources hold."""
+    if not transcript_ids:
+        return 0
+    with db.session() as conn:
+        rows = db.rows(conn, f"SELECT anon_text FROM transcripts WHERE study_id = ? AND anon_status = 'approved' "
+                             f"AND id IN ({','.join('?' * len(transcript_ids))})", (study_id, *transcript_ids))
+    return sum(len(r["anon_text"] or "") for r in rows)
 
 
 # ---------------------------------------------------------------- one model

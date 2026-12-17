@@ -21,7 +21,7 @@ import re
 import subprocess
 from collections import Counter, defaultdict
 
-from . import compare, config, db, pipeline, prompts
+from . import compare, config, db, pipeline, prompts, providers
 
 PATTERN = re.compile(r"\[([^\]]+)\]\s*([^\[]*)")
 LOW = 3  # grades at or below this count as failures in the report
@@ -243,6 +243,11 @@ def run_round(change: str = "", judge: str | None = None, specs: list[str] | Non
         raise ValueError(f"The test set needs approved working and held-out transcripts. Approve "
                          f"{len(ids['not_approved'])} waiting on the Review screen of '{ts['name']}', and mark at least "
                          f"one source held_out in evals/testsets/{name}.json.")
+    # Check the whole round against the spend cap before anything runs, so it can't stop halfway after paying.
+    estimate = sum(compare.estimate_cost(compare.source_chars(sid, ids[split]), specs, judge)
+                   for split in ("working", "held_out"))
+    if estimate:
+        providers.check_spend_cap(estimate)
     board = scoreboard()
     n = (board[-1]["round"] + 1) if board else 1
     commit = git_commit()

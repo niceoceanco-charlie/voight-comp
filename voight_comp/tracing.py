@@ -14,23 +14,55 @@ from . import config, db
 
 _langfuse = None
 _langfuse_checked = False
+_langfuse_error = ""
+
+
+def _key_problem(public: str, secret: str) -> str:
+    """Spot the usual key mix-ups without showing the keys."""
+    if public.startswith("sk-lf-") and secret.startswith("pk-lf-"):
+        return "LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY are swapped in .env."
+    if not public.startswith("pk-lf-"):
+        return "LANGFUSE_PUBLIC_KEY in .env should start with pk-lf- (check for quotes or spaces)."
+    if not secret.startswith("sk-lf-"):
+        return "LANGFUSE_SECRET_KEY in .env should start with sk-lf- (check for quotes or spaces)."
+    return ""
 
 
 def langfuse():
-    """The Langfuse client, or None when keys are not set. Never required."""
-    global _langfuse, _langfuse_checked
+    """The Langfuse client, or None when keys are not set or Langfuse turns them down. Never required.
+    The keys are checked with Langfuse once, so a bad key gives one clear message instead of a 401 on every trace."""
+    global _langfuse, _langfuse_checked, _langfuse_error
     if _langfuse_checked:
         return _langfuse
     _langfuse_checked = True
-    if config.get("LANGFUSE_PUBLIC_KEY") and config.get("LANGFUSE_SECRET_KEY"):
+    public, secret = config.get("LANGFUSE_PUBLIC_KEY") or "", config.get("LANGFUSE_SECRET_KEY") or ""
+    if not (public and secret):
+        return None
+    base = config.get("LANGFUSE_BASE_URL") or config.get("LANGFUSE_HOST") or "http://localhost:3000"
+    problem = _key_problem(public.strip(), secret.strip())
+    if problem:
+        _langfuse_error = problem
+    else:
         try:
             from langfuse import Langfuse
 
-            base = config.get("LANGFUSE_BASE_URL") or config.get("LANGFUSE_HOST") or "http://localhost:3000"
-            _langfuse = Langfuse(base_url=base)
+            client = Langfuse(base_url=base)
+            if client.auth_check():
+                _langfuse = client
+            else:
+                _langfuse_error = f"Langfuse at {base} could not check your keys."
         except Exception as exc:  # a broken Langfuse setup must never stop research work
-            print(f"[voight] Langfuse is off: {exc}")
-            _langfuse = None
+            text = str(exc)
+            if "401" in text or "nauthorized" in text:
+                _langfuse_error = (f"Langfuse at {base} turned down your keys (401). LANGFUSE_BASE_URL has to match "
+                                   "the region your keys come from: https://us.cloud.langfuse.com for US, "
+                                   "https://cloud.langfuse.com for EU.")
+            elif "no project" in text:
+                _langfuse_error = f"Langfuse at {base} found no project for these keys."
+            else:
+                _langfuse_error = f"Can't reach Langfuse at {base}: {text[:160]}"
+    if _langfuse_error:
+        print(f"[voight] Langfuse is off: {_langfuse_error}")
     return _langfuse
 
 
@@ -164,6 +196,7 @@ def score_trace(trace_id: str | None, name: str, value: float, comment: str | No
 
 
 def status() -> dict:
+    """For the header light: on only when Langfuse accepted the keys, with the reason when it didn't."""
     lf = langfuse()
-    return {"langfuse": lf is not None,
+    return {"langfuse": lf is not None, "langfuse_error": _langfuse_error,
             "langfuse_url": (config.get("LANGFUSE_BASE_URL") or config.get("LANGFUSE_HOST")) if lf else ""}
