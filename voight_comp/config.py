@@ -85,7 +85,7 @@ def _settings_path() -> Path:
 def app_settings() -> dict:
     import json
 
-    defaults = {"spend_cap_usd": float(get("VOIGHT_SPEND_CAP_USD", "5"))}
+    defaults = {"spend_cap_usd": float(get("VOIGHT_SPEND_CAP_USD", "5")), "default_judge": DEFAULT_JUDGE}
     try:
         return {**defaults, **json.loads(_settings_path().read_text())}
     except (OSError, ValueError):

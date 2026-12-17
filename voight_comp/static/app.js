@@ -451,13 +451,15 @@ async function loadCompareCard() {
   $("#cmp-sources").innerHTML = sources.length ? sources.map((t, i) => `<label class="check"><input type="checkbox" class="cmp-src" value="${t.id}" ${keepS.size ? (keepS.has(String(t.id)) ? "checked" : "") : i === 0 ? "checked" : ""}> ${esc(t.title)}</label>`).join("") : `<p class="muted small">Approve a source on Review first.</p>`;
   const keepM = new Set($$(".cmp-m:checked").map((c) => c.value));
   const groups = engineGroups();
-  const defaults = new Set(["scripts", groups[1].items[0].spec, "anthropic:claude-opus-5-5"]);
+  // Haiku is the cheap Claude default; tick Opus or Fable yourself when a run is worth it.
+  const defaults = new Set(["scripts", groups[1]?.items[0]?.spec, "anthropic:claude-haiku-5-5"]);
   $("#cmp-models").innerHTML = groups.map((g) => `<p class="small muted grp">${esc(g.label)}</p>` + g.items.map((i) => `<label class="check"><input type="checkbox" class="cmp-m" value="${esc(i.spec)}" ${(keepM.size ? keepM.has(i.spec) : defaults.has(i.spec)) ? "checked" : ""}> ${esc(i.name)}</label>`).join("")).join("");
-  const prevJ = $("#cmp-judge").value || "anthropic:claude-fable-5-2";
+  const prevJ = $("#cmp-judge").options.length ? $("#cmp-judge").value : ((await api("/api/settings")).default_judge ?? "anthropic:claude-fable-5-2");
   $("#cmp-judge").innerHTML = `<option value="">No judge (code checks only)</option>` + groups.slice(1).map((g) => `<optgroup label="${esc(g.label)}">${g.items.map((i) => `<option value="${esc(i.spec)}">${esc(i.name)}</option>`).join("")}</optgroup>`).join("");
   $("#cmp-judge").value = prevJ;
   $$(".cmp-src, .cmp-m").forEach((c) => (c.onchange = guard(compareEstimate)));
-  $("#cmp-judge").onchange = guard(compareEstimate);
+  // The judge you pick is remembered as your default judge.
+  $("#cmp-judge").onchange = guard(async () => { await api("/api/settings", { json: { default_judge: $("#cmp-judge").value } }); await compareEstimate(); toast("Default judge saved"); });
   await compareEstimate();
   const t = await api("/api/compare/trust");
   $("#cmp-trust").textContent = t.checked ? `Spot checks so far: you agreed with the judge on ${t.agreed} of ${t.checked} grades (${Math.round(t.rate * 100)}%).` : "No spot checks yet. Open a comparison below and agree or disagree with a few of the judge's grades.";

@@ -633,7 +633,8 @@ def compare_trust():
 
 
 class SettingsIn(BaseModel):
-    spend_cap_usd: float
+    spend_cap_usd: float | None = None
+    default_judge: str | None = None  # a model spec, or "" for no judge
 
 
 @app.get("/api/settings")
@@ -643,9 +644,14 @@ def get_settings():
 
 @app.post("/api/settings")
 def set_settings(body: SettingsIn):
-    if body.spend_cap_usd < 0:
-        raise HTTPException(400, "The cap can't be below zero.")
-    return config.save_app_settings({"spend_cap_usd": round(body.spend_cap_usd, 2)})
+    changes = {}
+    if body.spend_cap_usd is not None:
+        if body.spend_cap_usd < 0:
+            raise HTTPException(400, "The cap can't be below zero.")
+        changes["spend_cap_usd"] = round(body.spend_cap_usd, 2)
+    if body.default_judge is not None:
+        changes["default_judge"] = body.default_judge
+    return config.save_app_settings(changes)
 
 
 @app.get("/api/evals")
