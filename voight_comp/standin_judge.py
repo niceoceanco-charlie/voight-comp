@@ -14,7 +14,9 @@ import re
 from .prompts import RUBRIC
 
 KEYS = [k for k, _, _ in RUBRIC]
-VERSION = "standin-rules-v1"
+VERSION = "standin-rules-v2"
+# v2 (round 2): v1 gave "Review hope and read" a 4 for specificity. Words glued together after stop words are
+# removed aren't phrases anyone said, so v2 checks that each part of a theme name appears in its quotes.
 
 # Words that make a theme name say nothing: pronouns, contractions, fillers, speech verbs.
 FILLER = set("""i i'm i've i'd i'll im ive me my we we're you you're they they're he she it it's that's there's
@@ -103,6 +105,21 @@ def grade_output(out: dict, transcripts: list[dict], glossary: list[dict]) -> di
     if slash:
         problems.append((f"[theme name is a word list] {len(slash)} of {len(themes)}, e.g. \"{slash[0]}\".",
                          len(slash) / max(1, len(themes))))
+    def glued_part(part: str, quotes: list[str]) -> bool:
+        """Every word of the part is in the quotes, but never side by side: words glued together after stop
+        words were dropped ("review hope" from "review the first hundred and hope"). A model's own wording,
+        with words the quotes don't use, isn't flagged here; theme support covers that."""
+        ws = words(part)
+        text = " ".join(quotes).lower()
+        if len(ws) < 2 or not all(re.search(rf"\b{re.escape(w)}\b", text) for w in ws):
+            return False
+        return re.search(r"\b" + r"\W+".join(re.escape(w) for w in ws) + r"\b", text) is None
+
+    glued = [t["name"] for t in themes if t["name"] not in slash and any(
+        glued_part(part, t.get("quotes", [])) for part in re.split(r"\s+and\s+|,\s*", t["name"].lower()))]
+    if glued:
+        problems.append((f"[theme name not a phrase from its quotes] {len(glued)} of {len(themes)}, "
+                         f"e.g. \"{glued[0]}\".", len(glued) / max(1, len(themes))))
     templ = [i["statement"] for i in insights if TEMPLATE_INSIGHT.search(i["statement"])]
     if templ:
         problems.append((f"[template insight] {len(templ)} of {len(insights)} insights only count quotes.",

@@ -90,3 +90,11 @@ def test_decide_only_compares_rounds_from_the_same_judge():
 def test_fingerprint_changes_with_judge():
     assert loop.judge_fingerprint("standin") != loop.judge_fingerprint("anthropic:claude-fable-5-2")
     assert loop.judge_fingerprint("standin") == loop.judge_fingerprint("standin")
+
+
+def test_standin_v2_catches_glued_theme_names():
+    out = good_output()
+    out["themes"][0]["name"] = "Hate knockout and questions"
+    g = standin_judge.grade_output(out, TRANSCRIPTS, GLOSSARY)
+    assert "[theme name not a phrase from its quotes]" in g["specificity"][1]
+    assert "not a phrase" not in standin_judge.grade_output(good_output(), TRANSCRIPTS, GLOSSARY)["specificity"][1]
