@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import re
-from collections import Counter
 from functools import lru_cache
 
 ROLE_WORDS = {"interviewer", "moderator", "host", "researcher", "facilitator", "q"}
@@ -202,7 +201,7 @@ CONTACT = re.compile(r"\b(reach|contact|call|text|email) me\b|\[PHONE_\d+\]", re
 NUMBERS = ("three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen twenty thirty forty fifty "
            "sixty seventy eighty ninety hundred half").split()
 DETAIL = re.compile(r"\b((?:\d[\d,.]*%?|" + "|".join(NUMBERS) + r")(?:\s+(?:hundred|thousand|percent))?"
-                    r"\s+(?:of\s+the\s+[a-z]{3,}\s+[a-z]{3,}|[a-z]{3,})(?:\s+(?:later|ago|each|per\s+[a-z]+))?)", re.I)
+                    r"\s+(?:of\s+the\s+)?[a-z]{3,}(?:\s+(?:later|ago|each|per\s+[a-z]+))?)", re.I)
 
 
 def glossary_entries(system: str) -> list[dict]:
@@ -258,62 +257,6 @@ def _details(quotes: list[str], k: int = 3) -> list[str]:
     return found[:k]
 
 
-WORD = re.compile(r"[a-z][a-z'-]+")
-FOLLOW_ON = re.compile(r"^(?:honestly,?\s+|and\s+|so\s+)?(?:it|that|they|this|those|which)\b", re.I)
-# Words too general to name a theme on their own.
-GENERIC = set("""applications application company companies job jobs process people person one first last two
-week weeks day days hour hours month months year years thing things lot place way time times work""".split())
-
-
-def _norm(w: str) -> str:
-    return w[:-1] if len(w) > 4 and w.endswith("s") and not w.endswith("ss") else w
-
-
-def _phrases(quote: str) -> dict[str, str]:
-    """The one- and two-word phrases in a quote, keyed by a plural-free form, with how they were said."""
-    stop = set(_stop_words())
-    words = WORD.findall(TOKEN.sub(" ", quote.lower()))
-    out: dict[str, str] = {}
-    for acronym in re.findall(r"\b([A-Z]{2,5})(?:s|-[a-z]+)?\b", TOKEN.sub(" ", quote)):
-        out.setdefault(acronym.lower(), acronym)  # "AI" in "use AI" and "AI-generated"
-    for i, w in enumerate(words):
-        if w not in stop and w not in GENERIC and len(w) > 3:
-            out.setdefault(_norm(w), w)
-        if i + 1 < len(words):
-            a, b = w, words[i + 1]
-            if a not in stop and b not in stop and len(a) > 2 and len(b) > 2:
-                out.setdefault(f"{_norm(a)} {_norm(b)}", f"{a} {b}")
-    return out
-
-
-def _shared_topics(hl: list[tuple[str, str, str]]) -> list[tuple[str, list[tuple[str, str, str]]]]:
-    """Topics people raise in their own words: a phrase said in two or more transcripts, or in three or more
-    quotes. Named by the phrase itself ("Hiring managers"), so a theme's name is always something someone said."""
-    seen = [_phrases(q) for _, _, q in hl]
-    left = set(range(len(hl)))
-    out = []
-    while True:
-        best, best_score = None, 0.0
-        counts: dict[str, list[int]] = {}
-        for i in left:
-            for key in seen[i]:
-                counts.setdefault(key, []).append(i)
-        for key, idx in counts.items():
-            sources = {hl[i][1] for i in idx}
-            if len(idx) < 2 or (len(sources) < 2 and len(idx) < 3):
-                continue
-            score = len(idx) + len(sources) + (0.5 if " " in key else 0)
-            if score > best_score:
-                best, best_score = key, score
-        if best is None:
-            return out
-        idx = sorted(counts[best])
-        said = Counter(seen[i][best] for i in idx).most_common(1)[0][0]
-        out.append((said, [hl[i] for i in idx]))
-        left -= set(idx)
-
-
-
 def synthesize(user: str, glossary=None) -> dict:
     """Themes by topic, not by shared words. Your glossary terms are the topics: every term two or more quotes
     use becomes a theme. Quotes no term covers are grouped by shared words, as before. Contact lines (a phone
@@ -328,26 +271,12 @@ def synthesize(user: str, glossary=None) -> dict:
     groups: list[tuple] = []  # (name, description, members, named by its own line)
     left = list(usable)
     by_count = sorted(entries, key=lambda e: -sum(_mentions(e, q) for _, _, q in usable))
-    order = [h for h, _, _ in hl]
     for e in by_count:
         members = [h for h in usable if _mentions(e, h[2])]
-        if len(members) == 1:
-            # One quote names the term; the next highlight from the same transcript is usually the story that
-            # goes with it ("The worst part is the knockout questions." then what happened).
-            i = order.index(members[0][0])
-            nxt = hl[i + 1] if i + 1 < len(hl) else None
-            if nxt and nxt[1] == members[0][1] and nxt in left and not any(_mentions(o, nxt[2]) for o in entries):
-                members.append(nxt)
         if len(members) < 2:
             continue
         also = f" (or {', '.join(e['aliases'])})" if e["aliases"] else ""
         groups.append((e["term"][0].upper() + e["term"][1:], f"Quotes that mention {e['term']}{also}.", members, False))
-        left = [h for h in left if h not in members]
-    # Next, topics people raise in their own words that the glossary doesn't cover yet.
-    for said, members in _shared_topics(left):
-        if len(groups) >= 6:
-            break
-        groups.append((said[0].upper() + said[1:], f"Quotes that mention {said}.", members, False))
         left = [h for h in left if h not in members]
     if len(groups) < 6 and len(left) >= 4:
         for top_words, members in _word_clusters(left)[: 6 - len(groups)]:
@@ -359,16 +288,6 @@ def synthesize(user: str, glossary=None) -> dict:
                 continue
             groups.append((line[0].upper() + line[1:], f"Quotes that share the words: {', '.join(top_words)}.", members,
                            True))
-
-    # A highlight that starts "They...", "It..." or "That..." carries on the one before it from the same
-    # transcript ("I'm waiting on hiring managers." "They sit on feedback..."), so it joins that theme.
-    for _, _, members, _ in groups:
-        for h in list(members):
-            i = order.index(h[0])
-            nxt = hl[i + 1] if i + 1 < len(hl) else None
-            if nxt and nxt[1] == h[1] and nxt in left and FOLLOW_ON.match(nxt[2]):
-                members.append(nxt)
-                left.remove(nxt)
 
     themes, insights, opps, used_lines = [], [], [], set()
     for name, description, members, by_line in groups[:6]:
