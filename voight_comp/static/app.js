@@ -3,6 +3,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const mb = (b) => (b ? (b / 1048576).toFixed(b > 1e8 ? 0 : 1) + " MB" : "");
+const when = (iso) => { const d = new Date(iso); return iso && !isNaN(d) ? d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""; };
 const pct = (v) => (typeof v === "number" ? (v <= 1 && v >= 0 ? Math.round(v * 100) + "%" : v) : "");
 
 const state = { study: null, status: null, tab: "sources", reviewId: null, results: null, sources: [] };
@@ -130,7 +131,7 @@ async function loadSources() {
       <td>${st}</td><td>${t.hidden || 0} hidden</td><td>${t.summarized ? "summarized" : ""}</td>
       <td class="right">${t.media_status === "ready" ? `<button data-review="${t.id}">Review</button>` : ""}${t.media_status === "failed" ? `<button data-retry="${t.id}">Try again</button>` : ""}<button class="ghost" data-del="${t.id}">Delete</button></td></tr>`;
   });
-  $("#sources-table").innerHTML = rows.length ? `<tr><th>Source</th><th>Status</th><th>Privacy</th><th></th><th></th></tr>${rows.join("")}` : `<tr><td class="muted">Nothing yet. Add transcripts, recordings, pictures or links above.</td></tr>`;
+  $("#sources-table").innerHTML = rows.length ? `<tr><th>Source</th><th>Status</th><th>Privacy</th><th>Summary</th><th></th></tr>${rows.join("")}` : `<tr><td class="muted">Nothing yet. Add transcripts, recordings, pictures or links above.</td></tr>`;
   $$("[data-review]").forEach((b) => (b.onclick = () => { state.reviewId = +b.dataset.review; showTab("review"); }));
   $$("[data-retry]").forEach((b) => (b.onclick = guard(async () => { await api(`/api/transcripts/${b.dataset.retry}/retry`, { method: "POST" }); loadSources(); })));
   $$("[data-del]").forEach((b) => (b.onclick = guard(async () => {
@@ -176,7 +177,7 @@ async function loadReview() {
   const groups = {};
   t.redactions.forEach((r) => { (groups[r.token] = groups[r.token] || { ...r, forms: [] }).forms.push(r.original); });
   $("#redactions").innerHTML = Object.values(groups).map((g) => `<label class="red ${g.enabled ? "" : "off"}"><input type="checkbox" data-red="${g.id}" ${g.enabled ? "checked" : ""}>
-      <mark class="tok ${g.label}">${esc(g.token)}</mark> ${g.forms.map(esc).join(", ")} <span class="small muted">${esc(g.detector)}</span></label>`).join("") || `<p class="muted">Nothing found to hide. Read it anyway.</p>`;
+      <mark class="tok ${g.label}">${esc(g.token)}</mark><span class="forms">${g.forms.map(esc).join(", ")}</span><span class="small muted">${esc(g.detector)}</span></label>`).join("") || `<p class="muted">Nothing found to hide. Read it anyway.</p>`;
   $$("[data-red]").forEach((c) => (c.onchange = guard(async () => { await api(`/api/redactions/${c.dataset.red}`, { json: { enabled: c.checked } }); loadReview(); })));
   const media = $("#review-media");
   media.innerHTML = "";
@@ -185,8 +186,10 @@ async function loadReview() {
     media.innerHTML = t.media_kind === "image" ? `<img src="${src}" class="preview" alt="">` : t.media_kind === "video" ? `<video src="${src}" controls class="preview"></video>` : `<audio src="${src}" controls></audio>`;
     media.innerHTML += `<p class="small muted">The original stays on this computer. Only the anonymized text below can go to a model.</p>`;
   }
-  $("#approve-state").textContent = t.anon_status === "approved" ? `Approved ${t.approved_at}. Changing anything above sends it back to review.` : "Not approved yet. Nothing from this source can reach a model.";
+  $("#approve-state").textContent = t.anon_status === "approved" ? `Approved ${when(t.approved_at)}. Changing anything above sends it back to review.` : "Not approved yet. Nothing from this source can reach a model.";
   $("#approve").disabled = t.anon_status === "approved";
+  $("#approve").classList.toggle("done", t.anon_status === "approved");
+  $("#approve").textContent = t.anon_status === "approved" ? "Approved" : "Approve for models";
 }
 
 async function addTerm(action) {

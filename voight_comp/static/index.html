@@ -42,7 +42,7 @@
             <p><b>Drop files here</b> or <label class="linkish">choose files<input id="files" type="file" multiple hidden></label></p>
             <p class="muted">Transcripts (.txt .md .docx .vtt .srt .json), voice memos and audio (.m4a .mp3 .wav), video (.mp4 .mov), pictures (.jpg .png .heic). Recordings and pictures turn into text on this computer first.</p>
           </div>
-          <label class="row">Kind of source
+          <label>Kind of source
             <select id="source-kind"><option value="interview">Interview</option><option value="podcast">Podcast or talk</option><option value="other">Other</option></select>
           </label>
           <details><summary>Paste a transcript</summary>
@@ -60,7 +60,7 @@
           <h2>Run</h2>
           <p class="muted">Only approved sources are sent, and only their anonymized text.</p>
           <button id="summarize" class="primary">Summarize approved sources</button>
-          <label class="row">Research question (optional)<input id="goal" placeholder="What do you want to learn?"></label>
+          <label>Research question (optional)<input id="goal" placeholder="What do you want to learn?"></label>
           <button id="synthesize" class="primary">Find themes, insights and opportunities</button>
         </div>
       </div>
@@ -76,12 +76,12 @@
         <p class="muted">This is exactly what a model will see. Check every name, company, place and detail. Untick anything that should stay, add anything that was missed, then approve.</p>
         <div id="review-media"></div>
         <div class="grid2 review">
-          <div><div class="row between"><h3>What the model sees</h3><label class="small"><input type="checkbox" id="show-original"> Show original</label></div>
+          <div><div class="head"><h3>What the model sees</h3><label class="check small"><input type="checkbox" id="show-original"> Show original</label></div>
             <pre id="anon-text" class="transcript"></pre></div>
-          <div><h3>Hidden details</h3><div id="redactions"></div>
+          <div><h3 style="margin-top:0">Hidden details</h3><div id="redactions"></div>
             <h3>Missed something?</h3>
-            <div class="row"><input id="term" placeholder="Word or phrase"><select id="term-label"><option>PERSON</option><option>COMPANY</option><option>PLACE</option><option>OTHER</option></select></div>
-            <div class="row"><button id="term-hide">Hide it everywhere</button><button id="term-keep" class="ghost">Never hide it</button></div>
+            <div class="row"><input id="term" placeholder="Word or phrase"><select id="term-label" aria-label="Hide it as"><option>PERSON</option><option>COMPANY</option><option>PLACE</option><option>OTHER</option></select></div>
+            <div class="row split"><button id="term-hide">Hide it everywhere</button><button id="term-keep" class="ghost">Never hide it</button></div>
             <button id="approve" class="primary wide">Approve for models</button>
             <p id="approve-state" class="muted small"></p>
           </div>
@@ -148,18 +148,18 @@
         <div class="evalrow"><div><b>Anonymizer</b><p class="muted small">Hides what it should on 15 tricky examples. No model needed.</p></div><button data-eval="anonymize">Run</button></div>
         <div class="evalrow"><div><b>Fixed study</b><p class="muted small">Three fictional recruiter interviews. Are quotes real, citations valid, expected themes found?</p></div><button data-eval="synthesis">Run</button></div>
         <div class="evalrow"><div><b>Your corrections</b><p class="muted small">Reruns what you corrected in this study and has a judge check the new output against your fix.</p>
-          <label class="small">Cases <select id="ev-split"><option value="test">Held-out tests</option><option value="lesson">Lessons</option><option value="all">All</option></select></label>
+          <div class="opts"><label class="small">Cases <select id="ev-split"><option value="test">Held-out tests</option><option value="lesson">Lessons</option><option value="all">All</option></select></label>
           <label class="small"><input type="checkbox" id="ev-lessons" checked> Include lessons in the prompt</label>
-          <label class="small">Judge <select id="ev-judge"><option value="">Same as model</option><option value="anthropic">Claude</option><option value="ollama">Ollama</option><option value="scripts">No model (word similarity)</option></select></label></div>
+          <label class="small">Judge <select id="ev-judge"><option value="">Same as model</option><option value="anthropic">Claude</option><option value="ollama">Ollama</option><option value="scripts">No model (word similarity)</option></select></label></div></div>
           <button data-eval="corrections">Run</button></div>
         <div class="evalrow"><div><b>Compare: no model vs local vs Claude</b><p class="muted small">Runs the fixed study once per model you tick, on the same transcripts, and puts scores and outputs side by side. This shows what a model adds over plain scripts.</p>
-          <label class="small"><input type="checkbox" class="cmp" value="scripts" checked> No model (scripts)</label>
+          <div class="opts"><label class="small"><input type="checkbox" class="cmp" value="scripts" checked> No model (scripts)</label>
           <label class="small"><input type="checkbox" class="cmp" value="ollama"> Local (Ollama)</label>
           <label class="small"><input type="checkbox" class="cmp" value="anthropic:claude-haiku-5-5"> Claude Haiku</label>
           <label class="small"><input type="checkbox" class="cmp" value="anthropic:claude-sonnet-5-5"> Claude Sonnet</label>
-          <label class="small"><input type="checkbox" class="cmp" value="anthropic:claude-opus-5-5"> Claude Opus</label></div>
+          <label class="small"><input type="checkbox" class="cmp" value="anthropic:claude-opus-5-5"> Claude Opus</label></div></div>
           <button data-eval="compare">Run</button></div>
-        <label class="small"><input type="checkbox" id="ev-judge-synth"> Also judge whether insights are backed by their quotes (uses the judge above)</label>
+        <label class="check small" style="margin-top:14px"><input type="checkbox" id="ev-judge-synth"> Also judge whether insights are backed by their quotes (uses the judge above)</label>
       </div>
       <div class="card"><h2>Results</h2><table id="eval-results"></table></div>
       <div class="card hidden" id="eval-detail"></div>
