@@ -18,19 +18,58 @@ _langfuse_error = ""
 
 
 def _key_problem(public: str, secret: str) -> str:
-    """Spot the usual key mix-ups without showing the keys."""
+    """Spot key mix-ups that are certain, without showing the keys. Anything else is left to Langfuse to judge."""
     if public.startswith("sk-lf-") and secret.startswith("pk-lf-"):
         return "LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY are swapped in .env."
-    if not public.startswith("pk-lf-"):
-        return "LANGFUSE_PUBLIC_KEY in .env should start with pk-lf- (check for quotes or spaces)."
-    if not secret.startswith("sk-lf-"):
-        return "LANGFUSE_SECRET_KEY in .env should start with sk-lf- (check for quotes or spaces)."
+    for name, key in (("LANGFUSE_PUBLIC_KEY", public), ("LANGFUSE_SECRET_KEY", secret)):
+        if key != key.strip() or key[:1] in "\"'" or " " in key:
+            return f"{name} in .env has quotes or spaces in it; take them out."
     return ""
+
+
+def _key_hint(public: str) -> str:
+    """Added to a 401 message: a likely cause worth checking, said as a guess."""
+    if public.startswith("pk-lf-"):
+        return ""
+    return (" Langfuse public keys usually start with pk-lf-; yours doesn't, so check it's the Public Key from "
+            "Settings > API Keys and not the project ID.")
+
+
+def _status_code(exc: Exception) -> int | None:
+    for attr in ("status_code", "status"):
+        code = getattr(exc, attr, None)
+        if isinstance(code, int):
+            return code
+    return None
+
+
+def check_langfuse(public: str, secret: str, base: str) -> tuple[object | None, str]:
+    """Ask Langfuse whether it accepts these keys. Returns (client, "") or (None, the reason)."""
+    problem = _key_problem(public, secret)
+    if problem:
+        return None, problem
+    try:
+        from langfuse import Langfuse
+
+        client = Langfuse(public_key=public, secret_key=secret, base_url=base)
+        if client.auth_check():
+            return client, ""
+        return None, f"Langfuse at {base} could not check your keys."
+    except Exception as exc:  # a broken Langfuse setup must never stop research work
+        code, text = _status_code(exc), str(exc)
+        if code == 401 or "401" in text or "nauthorized" in text:
+            return None, (f"Langfuse at {base} answered 401 Unauthorized: it doesn't accept these keys. "
+                          "LANGFUSE_BASE_URL has to match the region the keys come from "
+                          "(https://us.cloud.langfuse.com for US, https://cloud.langfuse.com for EU)." + _key_hint(public))
+        if "no project" in text:
+            return None, f"Langfuse at {base} found no project for these keys."
+        return None, f"Langfuse at {base} answered {code or 'with an error'}: {text[:160]}"
 
 
 def langfuse():
     """The Langfuse client, or None when keys are not set or Langfuse turns them down. Never required.
-    The keys are checked with Langfuse once, so a bad key gives one clear message instead of a 401 on every trace."""
+    The server, the CLI and loop rounds all come through here, so the keys are checked with Langfuse once per run
+    and a bad key gives one clear message instead of a 401 on every trace."""
     global _langfuse, _langfuse_checked, _langfuse_error
     if _langfuse_checked:
         return _langfuse
@@ -39,28 +78,7 @@ def langfuse():
     if not (public and secret):
         return None
     base = config.get("LANGFUSE_BASE_URL") or config.get("LANGFUSE_HOST") or "http://localhost:3000"
-    problem = _key_problem(public.strip(), secret.strip())
-    if problem:
-        _langfuse_error = problem
-    else:
-        try:
-            from langfuse import Langfuse
-
-            client = Langfuse(base_url=base)
-            if client.auth_check():
-                _langfuse = client
-            else:
-                _langfuse_error = f"Langfuse at {base} could not check your keys."
-        except Exception as exc:  # a broken Langfuse setup must never stop research work
-            text = str(exc)
-            if "401" in text or "nauthorized" in text:
-                _langfuse_error = (f"Langfuse at {base} turned down your keys (401). LANGFUSE_BASE_URL has to match "
-                                   "the region your keys come from: https://us.cloud.langfuse.com for US, "
-                                   "https://cloud.langfuse.com for EU.")
-            elif "no project" in text:
-                _langfuse_error = f"Langfuse at {base} found no project for these keys."
-            else:
-                _langfuse_error = f"Can't reach Langfuse at {base}: {text[:160]}"
+    _langfuse, _langfuse_error = check_langfuse(public, secret, base)
     if _langfuse_error:
         print(f"[voight] Langfuse is off: {_langfuse_error}")
     return _langfuse

@@ -125,10 +125,30 @@ def test_estimate_matches_a_real_fable_judge_run():
     assert loop_round < 0.15
 
 
-def test_langfuse_key_mixups_are_named_without_showing_keys():
+def test_langfuse_key_check_leaves_unusual_public_keys_to_langfuse(monkeypatch):
+    """Dec 17: Charlie's public key doesn't start pk-lf-, so only Langfuse's own answer decides."""
     from voight_comp import tracing
 
     assert "swapped" in tracing._key_problem("sk-lf-abc", "pk-lf-abc")
-    assert "pk-lf-" in tracing._key_problem('"pk-lf-abc"', "sk-lf-abc")
-    assert tracing._key_problem("pk-lf-abc", "sk-lf-abc") == ""
+    assert "quotes" in tracing._key_problem('"pk-lf-abc"', "sk-lf-abc")
+    assert tracing._key_problem("cmxr11abc", "sk-lf-abc") == ""
     assert "abc" not in tracing._key_problem("sk-lf-abc", "pk-lf-abc")
+
+    class Refused(Exception):
+        status_code = 401
+
+    class FakeLangfuse:
+        def __init__(self, **kw):
+            self.public = kw["public_key"]
+
+        def auth_check(self):
+            if self.public == "cmxr11abc":
+                raise Refused("Unauthorized")
+            return True
+
+    import langfuse
+    monkeypatch.setattr(langfuse, "Langfuse", FakeLangfuse)
+    client, err = tracing.check_langfuse("cmxr11abc", "sk-lf-abc", "https://us.cloud.langfuse.com")
+    assert client is None and "401" in err and "project ID" in err and "cmxr11abc" not in err
+    client, err = tracing.check_langfuse("cmxr22ok", "sk-lf-abc", "https://us.cloud.langfuse.com")
+    assert client is not None and err == ""
