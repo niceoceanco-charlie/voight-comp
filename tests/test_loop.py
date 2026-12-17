@@ -116,3 +116,22 @@ def test_scripts_themes_follow_glossary_topics_and_skip_contact_lines():
     assert names[:2] == ["Knockout question", "Ghosting"] or set(names[:2]) == {"Knockout question", "Ghosting"}
     assert all("H5" not in t["highlight_ids"] for t in out["themes"])
     assert all("address" not in o["how_might_we"] for o in out["opportunities"])
+
+
+def test_scripts_find_topics_people_name_and_keep_follow_on_lines():
+    """Dec 17, after Fable's round 8: topics no glossary term covers ("hiring managers", "AI") become themes named
+    by what people said, and a line that starts "They..." stays with the line before it."""
+    from voight_comp import scripts
+
+    user = "HIGHLIGHTS\n" + "\n".join([
+        'H1 [T1] Ana: "I want to reply to everyone, but I am waiting on hiring managers."',
+        'H2 [T1] Ana: "They sit on feedback for weeks and it hurts candidates badly."',
+        'H3 [T2] Ben: "The hiring manager never gave me feedback, which was frustrating."',
+        'H4 [T2] Ben: "Half of the cover letters read the same because people use AI."',
+        'H5 [T3] Cy: "I see the same AI-generated bullets over and over again."',
+    ])
+    out = scripts.synthesize(user, [])
+    names = {t["name"]: t["highlight_ids"] for t in out["themes"]}
+    assert "AI" in names and set(names["AI"]) == {"H4", "H5"}
+    manager = next(ids for n, ids in names.items() if n.lower().startswith("hiring manager"))
+    assert {"H1", "H2", "H3"} <= set(manager)
