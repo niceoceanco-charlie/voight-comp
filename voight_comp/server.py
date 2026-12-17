@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__, anonymize, db, evals, export, media, pipeline, providers, tracing
+from . import __version__, anonymize, compare, config, db, evals, export, media, pipeline, providers, tracing
 
 STATIC = Path(__file__).parent / "static"
 app = FastAPI(title="Voight Comp", version=__version__)
@@ -42,7 +42,8 @@ def start_job(label: str, steps: list, study_id: int | None = None) -> str:
         job["status"] = "failed" if job["errors"] and len(job["errors"]) == len(steps) else "done"
         job["current"] = ""
 
-    threading.Thread(target=work, daemon=True).start()
+    if steps:  # with no steps, the caller runs the work and updates the job itself
+        threading.Thread(target=work, daemon=True).start()
     return job_id
 
 
@@ -510,6 +511,91 @@ def run_eval(body: EvalIn):
     else:
         raise HTTPException(400, "Unknown eval")
     return {"job": start_job(f"Eval: {body.kind}", [(body.kind, fn)], body.study_id)}
+
+
+# ---------------------------------------------------------------- compare models on your own transcripts
+
+
+class CompareIn(BaseModel):
+    study_id: int
+    transcript_ids: list[int]
+    specs: list[str]  # "scripts", "ollama:qwen3:8b", "anthropic:claude-opus-5-5"
+    judge: str | None = config.DEFAULT_JUDGE  # "" for no judge
+    goal: str = ""
+
+
+@app.post("/api/compare/estimate")
+def compare_estimate(body: CompareIn):
+    with db.session() as conn:
+        ids = body.transcript_ids or [0]
+        row = db.row(conn, f"SELECT COALESCE(SUM(LENGTH(anon_text)),0) AS n FROM transcripts WHERE study_id = ? "
+                           f"AND id IN ({','.join('?' * len(ids))})", (body.study_id, *ids))
+    judge = body.judge if body.judge and not body.judge.startswith("scripts") else None
+    cap = config.app_settings()["spend_cap_usd"]
+    return {"characters": row["n"], "estimate_usd": compare.estimate_cost(row["n"], body.specs, judge),
+            "spent_24h_usd": round(providers.spent_last_24h(), 4), "cap_usd": cap}
+
+
+@app.post("/api/compare")
+def compare_run(body: CompareIn):
+    judge = body.judge if body.judge and not body.judge.startswith("scripts") else None
+    job_id = start_job("Compare models", [], body.study_id)
+    job = JOBS[job_id]
+    job["total"] = len(body.specs) + (1 if judge else 0)
+
+    def progress(i, total, name):
+        job.update(done=i, total=total, current=name)
+
+    def work():
+        try:
+            job["results"].append(compare.run_compare(body.study_id, body.transcript_ids, body.specs, judge,
+                                                      body.goal, progress))
+            job["status"] = "done"
+        except Exception as exc:
+            traceback.print_exc()
+            job["errors"].append(str(exc))
+            job["status"] = "failed"
+        job["done"], job["current"] = job["total"], ""
+
+    threading.Thread(target=work, daemon=True).start()
+    return {"job": job_id}
+
+
+class SpotIn(BaseModel):
+    file: str
+    spec: str
+    key: str
+    agree: bool
+    note: str = ""
+
+
+@app.post("/api/compare/spot-check")
+def compare_spot(body: SpotIn):
+    try:
+        return compare.spot_check(body.file, body.spec, body.key, body.agree, body.note)
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.get("/api/compare/trust")
+def compare_trust():
+    return compare.judge_trust()
+
+
+class SettingsIn(BaseModel):
+    spend_cap_usd: float
+
+
+@app.get("/api/settings")
+def get_settings():
+    return {**config.app_settings(), "spent_24h_usd": round(providers.spent_last_24h(), 4)}
+
+
+@app.post("/api/settings")
+def set_settings(body: SettingsIn):
+    if body.spend_cap_usd < 0:
+        raise HTTPException(400, "The cap can't be below zero.")
+    return config.save_app_settings({"spend_cap_usd": round(body.spend_cap_usd, 2)})
 
 
 @app.get("/api/evals")

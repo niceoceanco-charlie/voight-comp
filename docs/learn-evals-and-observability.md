@@ -48,26 +48,39 @@ Today's numbers, on Linux with the built-in name finder: hide_recall 95% (one lo
 
 Holding some back matters: if the model sees the exact correction, of course it gets that item right. The held-out tests show whether it learned the pattern.
 
-## No model vs local vs Claude
+## Compare models, with a judge
 
-The **No model (scripts)** option uses classic text analysis, no AI:
+**Evals > Compare models on your transcripts** runs the same approved transcripts through each model you tick: No model (scripts), a model on your Mac through Ollama (Qwen), and Claude (Haiku, Sonnet, Opus, Fable). Each model writes summaries, themes, insights and opportunities. Nothing is saved over your study's own results. Every model run is its own trace in Langfuse.
 
-- summaries and highlights: picks the most central sentences (TextRank)
-- themes: groups words that appear together (topic modeling, NMF)
-- tags: distinctive words (TF-IDF)
-- sentiment: a word list (VADER)
-- insights and opportunities: counts and templates, not interpretation
+Then two kinds of grading:
 
-Run **Compare** in the Evals tab with all three ticked. Same transcripts, same scores, outputs side by side. What to look for:
+1. **Code checks** (free, exact): are quotes word for word in the transcript, does every theme have at least two quotes, do citations point at real quotes, how many quotes got used.
+2. **A judge model** (Claude Fable 5.2 by default) grades every output from 1 to 5 on a written rubric:
+   - **Theme support:** each theme is backed by quotes that actually say it.
+   - **Insight support:** each insight follows from its quotes and isn't a stretch.
+   - **Coverage:** the important things in the transcripts show up.
+   - **Specificity:** says something you could act on, not "users want a better experience".
+   - **Glossary use:** uses your study's terms the way your glossary defines them.
 
-- Scripts score perfectly on quote grounding and citations, because they only copy sentences. Those scores check honesty, not insight.
-- Scripts' themes are word bags like "Hiring / managers / feedback". A model writes "Candidates trust companies that explain how screening works". That gap is what you're paying a model for.
-- expected_theme_recall gives scripts partial credit just for using the right words. That's why keyword matching is crude, and why the judge score exists.
-- Compare cost and time too. If a local model gets close to Claude on your studies, you keep everything on your Mac for free.
+The judge sees the outputs as A, B, C in a random order, never the model names. Its grades go onto each model's trace in Langfuse as scores named `judge_theme_support`, `judge_coverage` and so on (scaled 0 to 1), plus `judge_average`.
+
+**Judges have biases.** Fable is a Claude model, so it may favor Claude's writing, and judges in general tend to favor longer answers. Hiding the names helps but doesn't remove that.
+
+**So you spot-check the judge.** Open a comparison, read a grade and its reason, and press **Agree** or **Disagree**. Voight Comp keeps a running rate ("you agreed with the judge on 7 of 10 grades"), and sends each answer to Langfuse as `human_agrees_with_judge`. If you agree most of the time, you can trust the judge to score changes for you. If not, fix the rubric before trusting its numbers.
+
+**Cost.** Before a run the app shows a rough guess. After the run, the cost shown comes from the token counts Claude reports for each call, times the price per token. Local models and No model are free.
+
+**Spend cap.** Set a dollar cap per 24 hours next to the Compare button (default $5; 0 turns it off). Any Claude call stops once the last 24 hours of Claude calls reach it.
+
+### What to look for
+
+- Scripts score perfectly on quote checks, because they only copy sentences. Those checks test honesty, not insight. The judge's specificity and insight scores show the gap.
+- If Qwen on your Mac gets close to Opus on your own transcripts, you keep everything local for free.
+- Each improvement to the No model mode gets scored by the same judge, so you can see whether it closed the gap.
 
 ## Try this first
 
 1. Load the demo (`uv run python -m voight_comp demo --run scripts`), open Evals, run **Anonymizer**. Open the result and read the one it missed.
-2. Run **Compare** with No model and Ollama ticked. Read both columns.
+2. Run **Compare models** with No model and Ollama ticked, judge set to No judge. Read the columns. Then, when you're ready to spend a few cents, tick Opus with Fable as judge, and agree or disagree with three of its grades.
 3. In the demo study, correct three things in Findings, then run **Your corrections** twice, with and without lessons.
 4. Open **Runs**, open the latest run, and read one prompt end to end. Find your glossary and lessons in it.

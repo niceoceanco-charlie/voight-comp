@@ -3,6 +3,7 @@ and eval results show which version produced what. See docs/learn-evals-and-obse
 from __future__ import annotations
 
 PROMPT_VERSIONS = {
+    "judge_compare": "judge-compare-v1",
     "transcript": "transcript-v1",
     "combine": "combine-v1",
     "synthesize": "synthesize-v1",
@@ -177,3 +178,65 @@ Cited quotes:
 {q}
 
 Score 5 if the quotes clearly support it, 3 if partly, 1 if not at all or no quotes. One-sentence reason."""
+
+
+# ---------------------------------------------------------------- the judge for "Compare models"
+
+RUBRIC = [
+    ("theme_support", "Theme support", "Each theme is a real pattern, and the quotes it cites actually show it."),
+    ("insight_support", "Insight support", "Each insight follows from its quotes. Nothing is invented or overstated."),
+    ("coverage", "Coverage", "The output captures the important things the participants said, not just a few."),
+    ("specificity", "Specificity", "Concrete and particular to these people, not generic statements that fit any study."),
+    ("glossary_use", "Glossary use", "Uses the study's own terms correctly (see the glossary). 3 if the glossary is empty."),
+]
+
+_GRADE = {"label": STR}
+for _key, _name, _desc in RUBRIC:
+    _GRADE[_key] = {"type": "integer"}
+    _GRADE[_key + "_why"] = STR
+_GRADE["best"] = STR
+_GRADE["worst"] = STR
+JUDGE_COMPARE_SCHEMA = _obj({"grades": {"type": "array", "items": _obj(_GRADE)}})
+
+JUDGE_COMPARE_SYSTEM = """You grade research synthesis outputs for a UX research team. Several tools read the same
+transcripts. You see their outputs under neutral labels (A, B, C...) in random order. You do not know which tool
+wrote which, and length, polish and confidence are not quality. Check claims against the transcripts.
+Grade each output on its own against the rubric, from 1 (bad) to 5 (excellent), with one short reason per score
+that points at something specific. Reply only in the requested JSON."""
+
+
+def judge_compare_prompt(transcripts: list[dict], glossary: list[dict], outputs: list[dict], goal: str = "") -> str:
+    rubric = "\n".join(f"- {k} ({n}): {d}" for k, n, d in RUBRIC)
+    gl = "\n".join(f"- {g['term']}: {g.get('meaning', '')}" for g in glossary) or "(empty)"
+    tx = "\n\n".join(f"=== {t['label']} ===\n{t['text']}" for t in transcripts)
+    outs = []
+    for o in outputs:
+        lines = [f"##### OUTPUT {o['label']} #####"]
+        for s in o.get("summaries", []):
+            lines.append(f"Summary of {s['label']}: {s['summary']}")
+        lines.append("Themes:")
+        for th in o.get("themes", []):
+            lines.append(f"- {th['name']}: {th['description']}")
+            lines += [f'    quote: "{q}"' for q in th.get("quotes", [])[:6]]
+        lines.append("Insights:")
+        for i, ins in enumerate(o.get("insights", []), 1):
+            lines.append(f"{i}. {ins['statement']} (why it matters: {ins.get('why_it_matters', '')})")
+            lines += [f'    quote: "{q}"' for q in ins.get("quotes", [])[:6]]
+        lines.append("Opportunities:")
+        lines += [f"- {op}" for op in o.get("opportunities", [])]
+        outs.append("\n".join(lines))
+    labels = ", ".join(o["label"] for o in outputs)
+    return f"""Grade outputs {labels}.{(' The research goal was: ' + goal) if goal else ''}
+
+RUBRIC (score each 1 to 5)
+{rubric}
+
+GLOSSARY
+{gl}
+
+TRANSCRIPTS (names are hidden as tokens like [PERSON_1]; that is expected)
+{tx}
+
+{chr(10).join(outs)}
+
+Return one grade per output label, with best and worst naming the single strongest and weakest thing in it."""

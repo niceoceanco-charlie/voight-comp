@@ -38,11 +38,9 @@ const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toas
 async function loadStatus() {
   state.status = await api("/api/status");
   const p = state.status.providers;
-  const prev = $("#provider").value || localStorage.provider || "scripts";
-  const names = { scripts: "No model (scripts)", ollama: "Local (Ollama)", anthropic: "Claude" };
-  $("#provider").innerHTML = Object.keys(names).map((k) => `<option value="${k}">${names[k]}${p[k] && !p[k].ready ? " (not set up)" : ""}</option>`).join("");
-  $("#provider").value = prev;
-  fillModels();
+  const prev = $("#engine").value || localStorage.engine || "scripts";
+  $("#engine").innerHTML = engineGroups().map((g) => `<optgroup label="${esc(g.label)}">${g.items.map((i) => `<option value="${esc(i.spec)}">${esc(i.name)}</option>`).join("")}</optgroup>`).join("");
+  $("#engine").value = engineGroups().some((g) => g.items.some((i) => i.spec === prev)) ? prev : "scripts";
   const l = state.status;
   const light = (on, label, tip) => `<span class="light ${on ? "on" : ""}" title="${esc(tip)}">${label}</span>`;
   $("#lights").innerHTML =
@@ -54,18 +52,19 @@ async function loadStatus() {
   $("#storage").textContent = `Stored here: ${mb(s.media_bytes) || "0 MB"} of recordings and pictures, ${mb(s.database_bytes)} database. ${(s.disk_free_bytes / 1e9).toFixed(0)} GB free on this disk. Upload limit ${s.max_upload_mb} MB per file. Speech to text: ${l.whisper.backend} (${l.whisper.model}). Pictures: ${l.vision_model}.`;
 }
 
-function fillModels() {
-  const prov = $("#provider").value;
-  const info = state.status.providers[prov] || { models: [] };
-  let models = info.models.length ? info.models : [info.default].filter(Boolean);
-  if (prov === "ollama" && !models.includes(info.default)) models = [info.default, ...models];
-  const saved = localStorage["model_" + prov];
-  $("#model").innerHTML = models.map((m) => `<option>${esc(m)}</option>`).join("");
-  $("#model").value = models.includes(saved) ? saved : info.default;
-  $("#model").classList.toggle("hidden", prov === "scripts");
+// Every model you can pick, in three groups. A spec reads "scripts", "ollama:qwen3:8b" or "anthropic:claude-opus-5-5".
+function engineGroups() {
+  const p = state.status.providers;
+  const om = p.ollama.models.length ? p.ollama.models : [p.ollama.default];
+  return [
+    { label: "No model", items: [{ spec: "scripts", name: "No model (scripts)" }] },
+    { label: p.ollama.ready ? "On your Mac (Ollama)" : "On your Mac (Ollama, not running)", items: om.map((m) => ({ spec: `ollama:${m}`, name: m })) },
+    { label: p.anthropic.ready ? "Cloud (Claude)" : "Cloud (Claude, not set up)", items: p.anthropic.models.map((m) => ({ spec: `anthropic:${m}`, name: (p.anthropic.names || {})[m] || m })) },
+  ];
 }
-
-const model = () => ({ provider: $("#provider").value, model: $("#provider").value === "scripts" ? null : $("#model").value });
+const specName = (spec) => { for (const g of engineGroups()) for (const i of g.items) if (i.spec === spec) return g.label.startsWith("On your Mac") ? `${i.name} (Ollama)` : i.name; return spec; };
+const parseSpec = (spec) => { const i = spec.indexOf(":"); return i < 0 ? { provider: spec, model: null } : { provider: spec.slice(0, i), model: spec.slice(i + 1) }; };
+const model = () => parseSpec($("#engine").value || "scripts");
 
 async function loadStudies(selectId) {
   const studies = await api("/api/studies");
@@ -328,9 +327,10 @@ async function openRun(id) {
 // ---------------------------------------------------------------- evals
 
 async function loadEvals() {
+  await loadCompareCard();
   const list = await api("/api/evals");
   const names = [...new Set(list.flatMap((r) => Object.keys(r.scores)))].filter((n) => !n.startsWith("hide_recall_"));
-  $("#eval-results").innerHTML = list.length ? `<tr><th>When</th><th>Eval</th><th>Model</th>${names.map((n) => `<th class="small">${esc(n.replaceAll("_", " "))}</th>`).join("")}<th></th></tr>` + list.map((r) => `<tr><td class="small">${esc((r.created_at || "").replace("T", " ").slice(0, 16))}</td><td>${esc(r.kind)}<div class="small muted">${r.settings && r.settings.lessons !== undefined ? `${r.settings.lessons} lessons, ${r.settings.glossary_terms} glossary terms` : ""}</div></td><td class="small">${esc(r.provider)} ${esc(r.model)}</td>${names.map((n) => `<td>${pct(r.scores[n])}</td>`).join("")}<td><button data-ev="${esc(r.file)}">Open</button></td></tr>`).join("") : `<tr><td class="muted">No results yet.</td></tr>`;
+  $("#eval-results").innerHTML = list.length ? `<tr><th>When</th><th>Eval</th><th>Model</th>${names.map((n) => `<th class="small">${esc(n.replaceAll("_", " "))}</th>`).join("")}<th></th></tr>` + list.map((r) => `<tr><td class="small">${esc((r.created_at || "").replace("T", " ").slice(0, 16))}</td><td>${esc(KINDS[r.kind] || r.kind)}<div class="small muted">${r.settings && r.settings.lessons !== undefined ? `${r.settings.lessons} lessons, ${r.settings.glossary_terms} glossary terms` : ""}</div></td><td class="small">${r.provider === "compare" ? "" : esc(r.provider) + " "}${esc(r.model)}</td>${names.map((n) => `<td>${pct(r.scores[n])}</td>`).join("")}<td><button data-ev="${esc(r.file)}">Open</button></td></tr>`).join("") : `<tr><td class="muted">No results yet.</td></tr>`;
   $$("[data-ev]").forEach((b) => (b.onclick = guard(() => openEval(b.dataset.ev))));
 }
 
@@ -346,6 +346,7 @@ async function openEval(file) {
     <h3>Summaries</h3>${(r.summaries || []).map((s) => `<p><b>${esc(s.title)}</b>: ${esc(s.summary)}</p>`).join("")}
     ${r.judged.length ? `<h3>Judge</h3>${r.judged.map((j) => `<p>${j.score}/5 · ${esc(j.insight)}<br><span class="small muted">${esc(j.reason)}</span></p>`).join("")}` : ""}`;
   if (r.kind === "corrections") body = r.cases.map((c) => `<div class="item ${c.fixed ? "" : "badline"}"><p class="small muted">${esc(c.item_type)} · ${c.split} · judge ${c.score}/5</p><p><b>Your fix:</b> ${esc(c.corrected)}</p><p><b>New output:</b> ${esc(c.new_output)}</p><p class="small muted">${esc(c.judge_reason)}</p></div>`).join("");
+  if (r.kind === "model_compare") return openCompare({ ...r, file });
   if (r.kind === "compare") {
     const names = [...new Set(r.rows.flatMap((x) => Object.keys(x.scores)))];
     const cols = r.rows;
@@ -364,16 +365,98 @@ async function openEval(file) {
 async function runEval(kind) {
   const judgeSel = $("#ev-judge").value;
   const body = { kind, ...model(), study_id: state.study.id, split: $("#ev-split").value, use_lessons: $("#ev-lessons").checked };
-  if (kind === "compare") {
-    body.specs = $$(".cmp").filter((c) => c.checked).map((c) => c.value);
-    if (!body.specs.length) throw new Error("Tick at least one model to compare.");
-  }
-  if (kind === "corrections" || ((kind === "synthesis" || kind === "compare") && $("#ev-judge-synth").checked)) {
+  if (kind === "corrections" || (kind === "synthesis" && $("#ev-judge-synth").checked)) {
     body.judge = judgeSel || body.provider;
     body.judge_model = judgeSel ? null : body.model;
   }
   const { job } = await api("/api/evals", { json: body });
   await watchJob(job, async () => { await loadEvals(); });
+}
+
+// ---------------------------------------------------------------- compare models on your transcripts
+
+const KINDS = { model_compare: "Compare models", compare: "Fixed study, each model", synthesis: "Fixed study", anonymize: "Anonymizer", corrections: "Your corrections" };
+const RUBRIC = [["theme_support", "Theme support"], ["insight_support", "Insight support"], ["coverage", "Coverage"], ["specificity", "Specificity"], ["glossary_use", "Glossary use"]];
+const CHECKS = [["quotes_word_for_word", "Quotes word for word"], ["themes_with_2_quotes", "Themes with 2+ quotes"], ["citation_validity", "Citations point at real quotes"], ["evidence_coverage", "Quotes used"]];
+const usd = (v) => "$" + (v || 0).toFixed((v || 0) < 0.1 ? 4 : 2);
+
+async function loadCompareCard() {
+  const sources = (state.sources.length ? state.sources : await api(`/api/studies/${state.study.id}/transcripts`)).filter((t) => t.anon_status === "approved");
+  const keepS = new Set($$(".cmp-src:checked").map((c) => c.value));
+  $("#cmp-sources").innerHTML = sources.length ? sources.map((t, i) => `<label class="check"><input type="checkbox" class="cmp-src" value="${t.id}" ${keepS.size ? (keepS.has(String(t.id)) ? "checked" : "") : i === 0 ? "checked" : ""}> ${esc(t.title)}</label>`).join("") : `<p class="muted small">Approve a source on Review first.</p>`;
+  const keepM = new Set($$(".cmp-m:checked").map((c) => c.value));
+  const groups = engineGroups();
+  const defaults = new Set(["scripts", groups[1].items[0].spec, "anthropic:claude-opus-5-5"]);
+  $("#cmp-models").innerHTML = groups.map((g) => `<p class="small muted grp">${esc(g.label)}</p>` + g.items.map((i) => `<label class="check"><input type="checkbox" class="cmp-m" value="${esc(i.spec)}" ${(keepM.size ? keepM.has(i.spec) : defaults.has(i.spec)) ? "checked" : ""}> ${esc(i.name)}</label>`).join("")).join("");
+  const prevJ = $("#cmp-judge").value || "anthropic:claude-fable-5-2";
+  $("#cmp-judge").innerHTML = `<option value="">No judge (code checks only)</option>` + groups.slice(1).map((g) => `<optgroup label="${esc(g.label)}">${g.items.map((i) => `<option value="${esc(i.spec)}">${esc(i.name)}</option>`).join("")}</optgroup>`).join("");
+  $("#cmp-judge").value = prevJ;
+  $$(".cmp-src, .cmp-m").forEach((c) => (c.onchange = guard(compareEstimate)));
+  $("#cmp-judge").onchange = guard(compareEstimate);
+  await compareEstimate();
+  const t = await api("/api/compare/trust");
+  $("#cmp-trust").textContent = t.checked ? `Spot checks so far: you agreed with the judge on ${t.agreed} of ${t.checked} grades (${Math.round(t.rate * 100)}%).` : "No spot checks yet. Open a comparison below and agree or disagree with a few of the judge's grades.";
+}
+
+function compareBody() {
+  return { study_id: state.study.id, transcript_ids: $$(".cmp-src:checked").map((c) => +c.value), specs: $$(".cmp-m:checked").map((c) => c.value), judge: $("#cmp-judge").value, goal: $("#goal").value || "" };
+}
+
+async function compareEstimate() {
+  const e = await api("/api/compare/estimate", { json: compareBody() });
+  if (document.activeElement !== $("#cap")) $("#cap").value = e.cap_usd;
+  const cloud = e.estimate_usd > 0;
+  $("#cmp-cost").innerHTML = `${e.characters.toLocaleString()} characters. ${cloud ? `Claude calls: about <b>${usd(e.estimate_usd)}</b> (a rough guess; the real cost is worked out from token counts after the run).` : "No paid calls: nothing here goes to Claude."} Spent on Claude in the last 24 hours: ${usd(e.spent_24h_usd)} of your ${usd(e.cap_usd)} cap.`;
+}
+
+async function runCompare() {
+  const body = compareBody();
+  if (!body.transcript_ids.length) throw new Error("Tick at least one transcript.");
+  if (!body.specs.length) throw new Error("Tick at least one model.");
+  const { job } = await api("/api/compare", { json: body });
+  await watchJob(job, async (j) => { await loadEvals(); if (j.results[0]) openCompare(j.results[0]); });
+}
+
+function openCompare(r) {
+  const box = $("#eval-detail");
+  box.classList.remove("hidden");
+  const rows = r.rows;
+  const ok = rows.filter((x) => !x.error);
+  const spot = Object.fromEntries((r.spot_checks || []).map((s) => [s.spec + "|" + s.key, s.agree]));
+  const head = `<tr><th></th>${rows.map((x) => `<th>${esc(x.name)}${x.judge ? ` <span class="muted">(${esc(x.judge.label)})</span>` : ""}</th>`).join("")}</tr>`;
+  const line = (label, f) => `<tr><td class="small">${label}</td>${rows.map((x) => `<td>${x.error ? "" : f(x)}</td>`).join("")}</tr>`;
+  const judged = ok.some((x) => x.judge);
+  const table = `<table class="cmp-table">${head}
+    ${rows.some((x) => x.error) ? `<tr><td class="small">Error</td>${rows.map((x) => `<td class="small bad">${esc(x.error || "")}</td>`).join("")}</tr>` : ""}
+    ${judged ? line("<b>Judge average</b> (1 to 5)", (x) => (x.judge ? `<b>${x.judge.average}</b>` : "")) : ""}
+    ${judged ? RUBRIC.map(([k, n]) => line(n, (x) => (x.judge ? x.judge.scores[k] : ""))).join("") : ""}
+    ${CHECKS.map(([k, n]) => line(n, (x) => pct(x.checks[k]))).join("")}
+    ${line("Themes, insights, opportunities", (x) => `${x.output.themes.length}, ${x.output.insights.length}, ${x.output.opportunities.length}`)}
+    ${line("Tokens in / out", (x) => (x.input_tokens ? `${x.input_tokens.toLocaleString()} / ${x.output_tokens.toLocaleString()}` : "none"))}
+    ${line("Cost", (x) => (x.cost_usd ? usd(x.cost_usd) : "free"))}
+    ${line("Time", (x) => `${x.seconds}s`)}</table>`;
+  const j = r.judge;
+  const judgeNote = j ? `Judge: ${esc(j.name)}, shown the outputs as ${Object.keys(j.labels).join(", ")} in a shuffled order. Judge cost ${usd(j.cost_usd)} (${j.input_tokens.toLocaleString()} tokens in, ${j.output_tokens.toLocaleString()} out).` : r.judge_error ? `<span class="bad">Judge failed: ${esc(r.judge_error)}</span>` : "No judge on this run.";
+  const reasons = ok.filter((x) => x.judge).map((x) => `<div class="item"><h3>${esc(x.name)} <span class="muted small">label ${esc(x.judge.label)} · average ${x.judge.average}</span></h3>
+    <p class="small"><b>Best:</b> ${esc(x.judge.best)}<br><b>Worst:</b> ${esc(x.judge.worst)}</p>
+    ${RUBRIC.map(([k, n]) => { const s = spot[x.spec + "|" + k]; return `<div class="grade"><span class="score-n">${x.judge.scores[k]}</span><div><b>${n}</b> <span class="small">${esc(x.judge.why[k])}</span></div>
+      <div class="agree"><button class="tiny ${s === true ? "on" : ""}" data-spot="${esc(x.spec)}" data-key="${k}" data-agree="1">Agree</button><button class="tiny ${s === false ? "on" : ""}" data-spot="${esc(x.spec)}" data-key="${k}" data-agree="0">Disagree</button></div></div>`; }).join("")}</div>`).join("");
+  const outputs = `<div class="cmp-cols" style="grid-template-columns: repeat(${Math.max(1, ok.length)}, minmax(0, 1fr))">${ok.map((x) => `<div><h3>${esc(x.name)}</h3>
+    <p class="small muted">Themes</p>${x.output.themes.map((t) => `<p><b>${esc(t.name)}</b>: ${esc(t.description)} <span class="small muted">${t.quotes.length} quotes</span></p>`).join("") || "<p class='muted'>none</p>"}
+    <p class="small muted">Insights</p><ol>${x.output.insights.map((i) => `<li>${esc(i.statement)} <span class="small muted">${i.quotes.length} quotes</span></li>`).join("")}</ol>
+    <p class="small muted">Opportunities</p><ul>${x.output.opportunities.map((o) => `<li>${esc(o)}</li>`).join("")}</ul></div>`).join("")}</div>`;
+  box.innerHTML = `<h2>Compare models · ${esc(when(r.created_at))}</h2>
+    <p class="small muted">${r.settings.transcripts.length} transcript(s), ${r.settings.characters.toLocaleString()} characters. Total cost <b>${usd(r.total_cost_usd)}</b>, worked out from the token counts each call reported. ${judgeNote}</p>
+    ${table}
+    ${reasons ? `<h3>The judge's reasons</h3><p class="small muted">Agree or disagree with a few grades. That is how you learn how far to trust the judge. Each answer also goes to Langfuse.</p>${reasons}` : ""}
+    <details open><summary>Outputs side by side</summary>${outputs}</details>`;
+  $$("[data-spot]", box).forEach((b) => (b.onclick = guard(async () => {
+    const d = await api("/api/compare/spot-check", { json: { file: r.file, spec: b.dataset.spot, key: b.dataset.key, agree: b.dataset.agree === "1" } });
+    d.file = r.file;
+    openCompare(d);
+    loadCompareCard();
+  })));
+  box.scrollIntoView({ behavior: "smooth" });
 }
 
 // ---------------------------------------------------------------- export
@@ -390,8 +473,9 @@ async function loadExport() {
 function wire() {
   $$("#tabs button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
   $("#study").onchange = guard(selectStudy);
-  $("#provider").onchange = () => { localStorage.provider = $("#provider").value; fillModels(); };
-  $("#model").onchange = () => (localStorage["model_" + $("#provider").value] = $("#model").value);
+  $("#engine").onchange = () => (localStorage.engine = $("#engine").value);
+  $("#cmp-go").onclick = guard(runCompare);
+  $("#cap").onchange = guard(async () => { await api("/api/settings", { json: { spend_cap_usd: +$("#cap").value || 0 } }); await compareEstimate(); toast("Spend cap saved"); });
   $("#new-study").onclick = guard(async () => {
     const name = prompt("Name the study");
     if (!name) return;

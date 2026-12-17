@@ -42,8 +42,8 @@ def parse_json(text: str) -> dict:
 
 class AnthropicProvider:
     name = "anthropic"
-    # Opus 5.5 and Sonnet 5.5 can rerun a declined request on another model inside the same call.
-    FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5"}
+    # These can rerun a declined request on another model inside the same call.
+    FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"}
 
     def __init__(self, model: str | None = None, effort: str | None = None):
         import anthropic
@@ -53,6 +53,7 @@ class AnthropicProvider:
         self.client = anthropic.Anthropic()
 
     def complete(self, system: str, user: str, schema: dict, max_tokens: int = 16000) -> Result:
+        check_spend_cap()
         kwargs: dict[str, Any] = dict(
             model=self.model, max_tokens=max_tokens, system=system,
             messages=[{"role": "user", "content": user}],
@@ -69,6 +70,33 @@ class AnthropicProvider:
             raise ProviderError("The answer was cut off at the token limit. Try a shorter batch.")
         text = next((b.text for b in resp.content if b.type == "text"), "")
         return Result(parse_json(text), text, resp.usage.input_tokens, resp.usage.output_tokens)
+
+
+class SpendCapReached(ProviderError):
+    pass
+
+
+def spent_last_24h() -> float:
+    from datetime import datetime, timedelta, timezone
+
+    from . import db
+
+    since = (datetime.now(timezone.utc) - timedelta(hours=24)).replace(microsecond=0).isoformat()
+    with db.session() as conn:
+        row = db.row(conn, "SELECT COALESCE(SUM(cost_usd), 0) AS c FROM llm_calls WHERE created_at >= ?", (since,))
+    return float(row["c"] or 0)
+
+
+def check_spend_cap(extra: float = 0.0) -> None:
+    """Stop before a cloud call once the last 24 hours have used up the cap you set."""
+    cap = float(config.app_settings().get("spend_cap_usd") or 0)
+    if cap <= 0:
+        return
+    spent = spent_last_24h()
+    if spent + extra >= cap:
+        raise SpendCapReached(f"Spend cap reached: ${spent:.2f} spent on Claude in the last 24 hours, cap ${cap:.2f}"
+                              f"{f', this run would add about ${extra:.2f}' if extra else ''}. "
+                              "Raise it in Evals > Compare models, or wait.")
 
 
 class OllamaProvider:
@@ -141,7 +169,8 @@ def available() -> dict:
 
     return {
         "anthropic": {"ready": bool(os.environ.get("ANTHROPIC_API_KEY")) or _ant_profile(),
-                      "models": config.ANTHROPIC_MODELS, "default": config.DEFAULT_ANTHROPIC_MODEL},
+                      "models": config.ANTHROPIC_MODELS, "default": config.DEFAULT_ANTHROPIC_MODEL,
+                      "names": config.MODEL_NAMES},
         "ollama": {"ready": bool(OllamaProvider.list_models()), "models": OllamaProvider.list_models(),
                    "default": config.get("OLLAMA_MODEL", "qwen3:8b")},
         "scripts": {"ready": True, "models": [ScriptsProvider.model], "default": ScriptsProvider.model},
