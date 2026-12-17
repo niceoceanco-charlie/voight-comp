@@ -42,6 +42,16 @@ NEVER_ENTITY = {
     "september", "october", "november", "december", "today", "tomorrow", "yesterday", "ai", "llm",
 }
 
+# Words that land before a colon at the start of a line but are never a speaker's name ("Exactly: ...",
+# "Source: ..."). Kept to words that aren't also first names, so a real "Will:" or "Rose:" is still hidden.
+NOT_SPEAKER = set("""
+yeah yes yep no nope okay ok right exactly well really like also say so and but or because then now oh um uh
+sure absolutely totally honestly actually basically literally anyway again first second third next finally
+note notes source sources transcript question answer summary update edit example warning tip step answer
+the a an this that these those it its i we you they he she my our your their here there what why how when where
+who which yes thanks thank please look listen see wait hey hi hello good great cool awesome perfect correct true
+""".split())
+
 SPEAKER_LINE = re.compile(r"^\s*([A-Z][\w .'\-]{0,40}?):\s", re.M)
 
 
@@ -109,7 +119,7 @@ def detect(text: str, keep: list[str] | None = None, redact: list[tuple[str, str
             add(m.group(0).rstrip(".,"), label, "regex")
     for m in SPEAKER_LINE.finditer(text):
         name = m.group(1).strip()
-        if name.lower() in ROLE_SPEAKERS or ROLE_PATTERN.match(name):
+        if name.lower() in ROLE_SPEAKERS or ROLE_PATTERN.match(name) or name.lower() in NOT_SPEAKER:
             continue
         add(name, "PERSON", "speaker")
     nlp = _nlp()

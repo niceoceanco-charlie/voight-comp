@@ -108,6 +108,25 @@ def study_for(name: str) -> int:
     return sid
 
 
+def refresh_sources(name: str) -> int | None:
+    """Swap the study's copies of a test set's files for the ones now on disk, but only while no round has used
+    this test set: after that the text has to stay the same, or rounds stop being comparable. Returns how many
+    were replaced, or None when a round already used them."""
+    if any(r.get("testset") == name for r in scoreboard()):
+        return None
+    ts = testset(name)
+    files = {src["file"].split("/")[-1] for src in ts.get("sources", []) if src.get("file")}
+    with db.session() as conn:
+        row = db.row(conn, "SELECT id FROM studies WHERE name = ?", (f"Loop test set: {name}",))
+        if not row:
+            return 0
+        old = [r["id"] for r in db.rows(conn, "SELECT id, filename FROM transcripts WHERE study_id = ?", (row["id"],))
+               if r["filename"] in files]
+        for tid in old:
+            conn.execute("DELETE FROM transcripts WHERE id = ?", (tid,))
+    return len(old)
+
+
 def split_ids(name: str, sid: int) -> dict[str, list[int]]:
     ts = testset(name)
     split_of = {}

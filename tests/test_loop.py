@@ -194,3 +194,38 @@ def test_scripts_find_topics_people_name_and_keep_follow_on_lines():
     assert "AI" in names and set(names["AI"]) == {"H4", "H5"}
     manager = next(ids for n, ids in names.items() if n.lower().startswith("hiring manager"))
     assert {"H1", "H2", "H3"} <= set(manager)
+
+
+def test_podcast_fetch_keeps_every_fragment_in_its_turn():
+    """Dec 17: the ATS page splits each turn into phrases and lone commas. They came out as "right: ," and
+    "Exactly: ...", which the privacy check then took for speakers named Exactly, Well and Really."""
+    from voight_comp import podcast_fetch
+
+    page = ("<div>Copy Transcript Copied</div>"
+            "<div>Speaker 1 0:00</div><div>Welcome to the</div><div>podcast</div><div>,</div>"
+            "<div>your military transition debrief</div><div>.</div>"
+            "<div>Speaker 2 1:21</div><div>Nothing will get done</div>"
+            "<div>Speaker 2 1:22</div><div>Exactly</div><div>.</div>"
+            "<div>Speaker 1 1:24</div><div>Well</div><div>,</div><div>okay</div><div>, so let's get into it. Really.</div>"
+            + "".join(f"<div>Speaker 2 {m}:00</div><div>Like</div><div>, the applicant tracking system is just "
+                      f"that, it helps recruiters track applicants.</div>" for m in range(2, 14)))
+    text, how = podcast_fetch.trim(podcast_fetch.page_lines(page), {"start": "0:00", "end": "12:00", "length": "20:00",
+                                                                    "starts_after": "Copy Transcript"})
+    lines = text.splitlines()
+    assert lines[0] == "Speaker 1: Welcome to the podcast, your military transition debrief."
+    assert "Speaker 2: Exactly." in lines and "Speaker 1: Well, okay, so let's get into it. Really." in lines
+    assert all(line.startswith("Speaker ") for line in lines)
+
+    from voight_comp import anonymize
+
+    hidden = {e.original for e in anonymize.detect(text)}
+    assert not hidden & {"Exactly", "Well", "Really", "Like", "Source"}
+
+
+def test_common_words_before_a_colon_are_not_speakers_but_names_still_are():
+    from voight_comp import anonymize
+
+    hidden = {e.original for e in anonymize.detect("Exactly: that's it.\nSource: the show\nWill: I agree.\n"
+                                                   "Norris: welcome back.\n")}
+    assert "Will" in hidden and "Norris" in hidden
+    assert "Exactly" not in hidden and "Source" not in hidden

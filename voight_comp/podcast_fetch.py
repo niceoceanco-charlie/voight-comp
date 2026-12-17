@@ -84,21 +84,43 @@ def _longest_rising(stamped: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return max(best, key=len, default=[])
 
 
+LABEL = re.compile(r"^(?:[A-Z][A-Za-z.'-]*(?:\s+[A-Z0-9][A-Za-z.'-]*){0,3}|[A-Z][A-Z .,'-]{1,40})$")
+
+
 def _tidy(lines: list[str]) -> str:
-    """Drop the timestamps, and put a short speaker line in front of what they said."""
-    out: list[str] = []
-    pending = ""
+    """One line per speaker turn, "Label: what they said". Pages split a turn's words over many lines (a sentence,
+    a phrase, a lone comma), so every line joins the turn it belongs to; nothing is dropped. A line with a time
+    starts a new turn, and the words before the time are its label."""
+    turns: list[list[str]] = []  # [label, text]
+    timed = sum(_stamp(line) is not None for line in lines) >= 3
     for line in lines:
-        line = TS.sub(" ", line).strip(" ()[]*-:").strip()
-        if not line:
+        has_time = _stamp(line) is not None
+        m = TS.search(line[:48]) if has_time else None
+        before, after = (line[:m.start()], line[m.end():]) if m else ("", line)
+        before, after = before.strip(" ()[]*-:"), after.strip()
+        if has_time:
+            turns.append([before if LABEL.match(before or "x") else "", ""])
+            line = after
+            if not line:
+                continue
+        elif LABEL.match(line.rstrip(":")) and (line.endswith(":") or line.isupper()) and len(line) <= 40:
+            turns.append([line.rstrip(":").strip(), ""])  # a label on its own line, like "SCOTT SIMON, HOST:"
             continue
-        if len(line) <= 40 and not re.search(r"[.?!,]$", line) and len(line.split()) <= 5:
-            pending = line
-            continue
-        if pending and not re.match(r"^[A-Z][\w .,'-]{0,40}:", line):
-            line = f"{pending}: {line}"
-        pending = ""
-        out.append(line)
+        inline = re.match(r"^([A-Z][\w .,'-]{0,40}?):\s+(\S.*)$", line)
+        if inline and not timed and LABEL.match(inline.group(1)):
+            turns.append([inline.group(1).strip(), ""])  # "WONG: what she said"
+            line = inline.group(2)
+        if not turns:
+            turns.append(["", ""])
+        if turns[-1][1] and not turns[-1][0] and re.search(r"[.?!\"']$", turns[-1][1]) and line[:1].isupper():
+            turns.append(["", ""])  # paragraphs of a page with no labels or times stay apart
+        turns[-1][1] = (turns[-1][1] + " " + line).strip()
+    out = []
+    for label, text in turns:
+        text = re.sub(r"\s+([,.?!;:])", r"\1", text)  # "podcast , your" -> "podcast, your"
+        text = re.sub(r"\s+", " ", text).strip()
+        if text:
+            out.append(f"{label}: {text}" if label else text)
     return "\n".join(out)
 
 
@@ -156,7 +178,8 @@ def fetch_all(testset: dict, get=None) -> list[dict]:
                 raise ValueError(f"only {len(text)} characters came out; the page may have changed")
             path = out_path(src)
             path.parent.mkdir(parents=True, exist_ok=True)
-            header = f"{src.get('show', '')}: {src.get('title', '')} ({src.get('date', '')})\nSource: {url}\n\n"
+            # No "Word:" at the start of a header line, so the privacy check can't take it for a speaker.
+            header = f"[{src.get('show', '')}, \"{src.get('title', '')}\", {src.get('date', '')}, from {url}]\n\n"
             path.write_text(header + text + "\n")
             row.update(chars=len(text), how=how)
         except Exception as exc:

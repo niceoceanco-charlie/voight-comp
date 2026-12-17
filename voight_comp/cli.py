@@ -117,8 +117,16 @@ def main(argv: list[str] | None = None) -> None:
             est = sum(compare.estimate_cost(c, cfg["specs"], cfg["judge"]) for c in by_split.values() if c)
             print(f"One round on this set with the {cfg['judge']} judge: about ${est:.2f} (estimate, nothing spent).")
             if not failed:
+                replaced = loop.refresh_sources(name)
                 loop.study_for(name)
-                print(f"Added to the study 'Loop test set: {name}'. Approve each one on its Review screen before a round.")
+                if replaced is None:
+                    print(f"Kept the study's own copies: a round already used them, and changing them now would make "
+                          f"rounds incomparable.")
+                elif replaced:
+                    print(f"Replaced {replaced} copies in the study 'Loop test set: {name}' (no round has used them yet). "
+                          f"Approve each one again on its Review screen.")
+                else:
+                    print(f"Added to the study 'Loop test set: {name}'. Approve each one on its Review screen before a round.")
         elif args.action == "round":
             r = loop.run_round(args.change, args.judge, None, args.testset)
             spec = r["spec"]
