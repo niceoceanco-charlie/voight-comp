@@ -457,5 +457,269 @@
     },
     "trust_flag": "",
     "patterns": []
+  },
+  {
+    "round": 7,
+    "at": "2026-12-17T04:50:52+00:00",
+    "commit": "8c5203f",
+    "change": "Baseline with the Fable judge",
+    "testset": "fictional",
+    "spec": "scripts",
+    "specs": [
+      "scripts"
+    ],
+    "judge": "anthropic:claude-fable-5-2",
+    "judge_name": "Claude Fable 5.2",
+    "judge_real": true,
+    "judge_fingerprint": "fdabf7ae73",
+    "n_working": 4,
+    "n_held_out": 2,
+    "working": {
+      "scripts": {
+        "judge_average": 2.0,
+        "judge": {
+          "theme_support": 2,
+          "insight_support": 1,
+          "coverage": 3,
+          "specificity": 2,
+          "glossary_use": 2
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "held_out": {
+      "scripts": {
+        "judge_average": 2.4,
+        "judge": {
+          "theme_support": 2,
+          "insight_support": 2,
+          "coverage": 3,
+          "specificity": 2,
+          "glossary_use": 3
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "files": {
+      "working": "compare-models-20261217T045037-uubw.json",
+      "held_out": "compare-models-20261217T045045-czob.json"
+    },
+    "cost_usd": 0.116776,
+    "decision": "baseline",
+    "why": "First round with this judge: the starting point.",
+    "trust": {
+      "rounds": []
+    },
+    "trust_flag": "",
+    "patterns": [
+      {
+        "pattern": "PLACE_3",
+        "count": 1
+      },
+      {
+        "pattern": "low insight support",
+        "count": 1
+      },
+      {
+        "pattern": "low coverage",
+        "count": 1
+      },
+      {
+        "pattern": "low specificity",
+        "count": 1
+      },
+      {
+        "pattern": "low glossary use",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "round": 8,
+    "at": "2026-12-17T04:53:25+00:00",
+    "commit": "aef4c4e",
+    "change": "Themes by glossary topic, no contact lines, opportunities from the sharpest line",
+    "testset": "fictional",
+    "spec": "scripts",
+    "specs": [
+      "scripts"
+    ],
+    "judge": "anthropic:claude-fable-5-2",
+    "judge_name": "Claude Fable 5.2",
+    "judge_real": true,
+    "judge_fingerprint": "fdabf7ae73",
+    "n_working": 4,
+    "n_held_out": 2,
+    "working": {
+      "scripts": {
+        "judge_average": 2.4,
+        "judge": {
+          "theme_support": 2,
+          "insight_support": 2,
+          "coverage": 2,
+          "specificity": 3,
+          "glossary_use": 3
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 0.4483
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "held_out": {
+      "scripts": {
+        "judge_average": 2.6,
+        "judge": {
+          "theme_support": 2,
+          "insight_support": 2,
+          "coverage": 3,
+          "specificity": 2,
+          "glossary_use": 4
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 0.8
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "files": {
+      "working": "compare-models-20261217T045310-fpmv.json",
+      "held_out": "compare-models-20261217T045318-vefk.json"
+    },
+    "cost_usd": 0.114352,
+    "decision": "keep",
+    "why": "Working 2.00 to 2.40, held-out 2.40 to 2.60 (round 7).",
+    "trust": {
+      "rounds": []
+    },
+    "trust_flag": "",
+    "patterns": [
+      {
+        "pattern": "low theme support",
+        "count": 1
+      },
+      {
+        "pattern": "low insight support",
+        "count": 1
+      },
+      {
+        "pattern": "low coverage",
+        "count": 1
+      },
+      {
+        "pattern": "low specificity",
+        "count": 1
+      },
+      {
+        "pattern": "low glossary use",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "round": 9,
+    "at": "2026-12-17T04:59:22+00:00",
+    "commit": "facbaa9",
+    "change": "Topics people name, follow-on lines, one-quote glossary terms",
+    "testset": "fictional",
+    "spec": "scripts",
+    "specs": [
+      "scripts"
+    ],
+    "judge": "anthropic:claude-fable-5-2",
+    "judge_name": "Claude Fable 5.2",
+    "judge_real": true,
+    "judge_fingerprint": "fdabf7ae73",
+    "n_working": 4,
+    "n_held_out": 2,
+    "working": {
+      "scripts": {
+        "judge_average": 2.8,
+        "judge": {
+          "theme_support": 3,
+          "insight_support": 2,
+          "coverage": 3,
+          "specificity": 3,
+          "glossary_use": 3
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 0.6207
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "held_out": {
+      "scripts": {
+        "judge_average": 2.4,
+        "judge": {
+          "theme_support": 2,
+          "insight_support": 2,
+          "coverage": 3,
+          "specificity": 2,
+          "glossary_use": 3
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "files": {
+      "working": "compare-models-20261217T045906-tpfu.json",
+      "held_out": "compare-models-20261217T045914-vfwk.json"
+    },
+    "cost_usd": 0.1224,
+    "decision": "revert",
+    "why": "Held-out dropped: 2.60 to 2.40, so the change only fits the working set.",
+    "trust": {
+      "rounds": []
+    },
+    "trust_flag": "",
+    "patterns": [
+      {
+        "pattern": "low theme support",
+        "count": 1
+      },
+      {
+        "pattern": "low insight support",
+        "count": 1
+      },
+      {
+        "pattern": "low coverage",
+        "count": 1
+      },
+      {
+        "pattern": "low specificity",
+        "count": 1
+      },
+      {
+        "pattern": "low glossary use",
+        "count": 1
+      }
+    ]
   }
 ]
