@@ -1,0 +1,14 @@
+Interviewer: Let's start with where you are in your search.
+Luis Ortega: I'm a data analyst, laid off from Corvane in Philadelphia in January. I live in Fishtown and I'm open to hybrid.
+Interviewer: What does a typical week look like?
+Luis Ortega: I spend about fifteen hours a week tailoring resumes. I keep a spreadsheet with every application, the date, and whether a human ever replied.
+Luis Ortega: The spreadsheet says I've been ghosted by sixty percent of companies, which is wild because some of them had me do a take home project first.
+Interviewer: Tell me more about the take home projects.
+Luis Ortega: One company had me spend a whole weekend on a dashboard and then the recruiter stopped replying. I never heard a word, not even an automated no.
+Luis Ortega: I've started asking up front how long the process takes and how many steps there are, because I can't afford to lose weekends.
+Interviewer: How do you feel about the screening software?
+Luis Ortega: I don't trust the ATS to read my resume right. I took a fancy two column template out because someone online said the parser scrambles it.
+Luis Ortega: It feels like I'm writing for a robot first and a person second, and I'm never sure which one rejected me.
+Interviewer: Anything that helped?
+Luis Ortega: A recruiter named Janet Cole at Keystone Analytics called me within a day and told me exactly what the steps were. That made a huge difference, I'd take less money to work somewhere that communicates like that.
+Luis Ortega: My email is luis.ortega.data@example.com if there's a follow up.

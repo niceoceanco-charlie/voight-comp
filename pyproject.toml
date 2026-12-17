@@ -1,0 +1,43 @@
+[project]
+name = "voight-comp"
+version = "0.1.0"
+description = "Local-first research synthesis: anonymize transcripts, then find summaries, highlights, themes, insights and opportunities with Claude or a local model. Built to learn LLM evals and observability."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "python-multipart>=0.0.9",
+  "httpx>=0.27",
+  "anthropic>=2.20",
+  "langfuse>=5.0",
+  "python-docx>=1.1",
+  "spacy>=3.8,<3.9",
+  "faster-whisper>=1.1",
+  "mlx-whisper>=0.4; sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "yt-dlp>=2025.1",
+  "pillow>=11",
+  "scikit-learn>=1.5",
+  "vaderSentiment>=3.3",
+  "pillow-heif>=0.20",
+  "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+]
+
+[project.scripts]
+voight = "voight_comp.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["voight_comp"]

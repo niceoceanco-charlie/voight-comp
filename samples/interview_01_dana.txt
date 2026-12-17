@@ -1,0 +1,14 @@
+Interviewer: Thanks for making time. Can you tell me a bit about your search so far?
+Dana Whitfield: Sure. I was a support lead at Brightline Logistics in Allentown until March, and I've sent maybe ninety applications since then.
+Interviewer: How do you usually apply?
+Dana Whitfield: Mostly through the company career page, which almost always drops me into Workday or Greenhouse. Every Workday site wants me to make a new account and type my whole resume in again by hand, and that takes forty minutes each time.
+Dana Whitfield: The worst part is the knockout questions. One asked if I had five years of Salesforce admin experience, I said four, and I got a rejection email eleven minutes later.
+Interviewer: How did that feel?
+Dana Whitfield: Honestly it made me not trust the whole process. I don't know if a person ever reads anything I send.
+Dana Whitfield: My friend Marcus Bell told me to just say yes to everything, but I'm not going to lie on an application.
+Interviewer: What happens after you apply?
+Dana Whitfield: Mostly nothing. I'd say half the time I get ghosted completely, even after a phone screen. One recruiter, Priya at Northgate Health, never answered my follow up email to priya.s@northgatehealth.example after two calls.
+Dana Whitfield: If they just told me no, I could move on faster. The waiting is what costs me the most time.
+Interviewer: Anything that's worked well?
+Dana Whitfield: Referrals. When someone inside walks my resume over, I hear back in a week. That's how I got my only final round so far.
+Dana Whitfield: You can reach me at 610-555-0142 if you want to follow up.

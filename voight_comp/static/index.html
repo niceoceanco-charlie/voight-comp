@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voight Comp</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="deck">
+    <div class="brand"><span class="reel"></span><span class="reel"></span><b>VOIGHT COMP</b><small>research synthesis, on your machine</small></div>
+    <div class="controls">
+      <label>Study <select id="study"></select></label>
+      <button id="new-study" class="ghost">New study</button>
+      <label>Model <select id="provider"></select></label>
+      <select id="model"></select>
+    </div>
+    <div id="lights" class="lights"></div>
+  </header>
+
+  <nav id="tabs">
+    <button data-tab="sources" class="on">Sources</button>
+    <button data-tab="review">Review</button>
+    <button data-tab="findings">Findings</button>
+    <button data-tab="highlights">Highlights</button>
+    <button data-tab="ask">Ask</button>
+    <button data-tab="context">Context &amp; glossary</button>
+    <button data-tab="runs">Runs</button>
+    <button data-tab="evals">Evals</button>
+    <button data-tab="export">Export</button>
+  </nav>
+
+  <main>
+    <div id="job" class="job hidden"></div>
+    <div id="toast" class="toast hidden"></div>
+
+    <section id="tab-sources" class="tab">
+      <div class="grid2">
+        <div class="card">
+          <h2>Add sources</h2>
+          <div id="drop" class="drop">
+            <p><b>Drop files here</b> or <label class="linkish">choose files<input id="files" type="file" multiple hidden></label></p>
+            <p class="muted">Transcripts (.txt .md .docx .vtt .srt .json), voice memos and audio (.m4a .mp3 .wav), video (.mp4 .mov), pictures (.jpg .png .heic). Recordings and pictures turn into text on this computer first.</p>
+          </div>
+          <label class="row">Kind of source
+            <select id="source-kind"><option value="interview">Interview</option><option value="podcast">Podcast or talk</option><option value="other">Other</option></select>
+          </label>
+          <details><summary>Paste a transcript</summary>
+            <input id="paste-title" placeholder="Title (only you see this)">
+            <textarea id="paste-text" rows="6" placeholder="Paste the transcript"></textarea>
+            <button id="paste-add">Add</button>
+          </details>
+          <details><summary>Add links</summary>
+            <textarea id="links" rows="3" placeholder="One link per line: an article, a YouTube video, a podcast episode's MP3"></textarea>
+            <button id="links-add">Add links</button>
+          </details>
+          <p id="storage" class="muted small"></p>
+        </div>
+        <div class="card">
+          <h2>Run</h2>
+          <p class="muted">Only approved sources are sent, and only their anonymized text.</p>
+          <button id="summarize" class="primary">Summarize approved sources</button>
+          <label class="row">Research question (optional)<input id="goal" placeholder="What do you want to learn?"></label>
+          <button id="synthesize" class="primary">Find themes, insights and opportunities</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Sources</h2>
+        <table id="sources-table"></table>
+      </div>
+    </section>
+
+    <section id="tab-review" class="tab hidden">
+      <div class="card">
+        <div class="row between"><h2 id="review-title">Review</h2><select id="review-pick"></select></div>
+        <p class="muted">This is exactly what a model will see. Check every name, company, place and detail. Untick anything that should stay, add anything that was missed, then approve.</p>
+        <div id="review-media"></div>
+        <div class="grid2 review">
+          <div><div class="row between"><h3>What the model sees</h3><label class="small"><input type="checkbox" id="show-original"> Show original</label></div>
+            <pre id="anon-text" class="transcript"></pre></div>
+          <div><h3>Hidden details</h3><div id="redactions"></div>
+            <h3>Missed something?</h3>
+            <div class="row"><input id="term" placeholder="Word or phrase"><select id="term-label"><option>PERSON</option><option>COMPANY</option><option>PLACE</option><option>OTHER</option></select></div>
+            <div class="row"><button id="term-hide">Hide it everywhere</button><button id="term-keep" class="ghost">Never hide it</button></div>
+            <button id="approve" class="primary wide">Approve for models</button>
+            <p id="approve-state" class="muted small"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-findings" class="tab hidden">
+      <p class="muted">Good and Off are quick ratings. Correct saves what it should have said: future runs learn from it, and evals check whether they do.</p>
+      <div class="card"><h2>Themes</h2><div id="themes"></div></div>
+      <div class="card"><h2>Insights</h2><div id="insights"></div></div>
+      <div class="card"><h2>Opportunities</h2><div id="opportunities"></div></div>
+      <div class="card"><h2>Summaries</h2><div id="summaries"></div></div>
+    </section>
+
+    <section id="tab-highlights" class="tab hidden">
+      <div class="card">
+        <div class="row"><input id="hl-filter" placeholder="Filter by word or tag"><select id="hl-source"></select></div>
+        <div id="highlights"></div>
+      </div>
+    </section>
+
+    <section id="tab-ask" class="tab hidden">
+      <div class="card">
+        <div class="row"><input id="question" placeholder="Ask about this study, for example: what makes people give up on an application?"><button id="ask-go" class="primary">Ask</button></div>
+        <div id="answer"></div>
+      </div>
+    </section>
+
+    <section id="tab-context" class="tab hidden">
+      <div class="card">
+        <h2>Teach it your business</h2>
+        <p class="muted">Every prompt includes this. It's how the tool learns your terms instead of guessing.</p>
+        <label>What this study is about, who you talked to, what your company does<textarea id="ctx" rows="4"></textarea></label>
+        <label>Your rules for the model (style, words to use, what to focus on)<textarea id="instr" rows="3"></textarea></label>
+        <button id="save-ctx">Save</button>
+      </div>
+      <div class="card">
+        <h2>Glossary</h2>
+        <p class="muted">Terms, lingo and acronyms. Glossary words are never hidden by the anonymizer.</p>
+        <div class="row wrap"><input id="g-term" placeholder="Term"><input id="g-meaning" placeholder="What it means here"><input id="g-also" placeholder="Also called"><input id="g-not" placeholder="Not to be confused with"><button id="g-add">Add</button></div>
+        <table id="glossary"></table>
+      </div>
+      <div class="card">
+        <h2>Words to always hide or keep</h2>
+        <table id="terms"></table>
+      </div>
+      <div class="card">
+        <h2>Your corrections</h2>
+        <p class="muted">Lessons go into every prompt. Tests are held back so evals can check honestly whether the tool learned.</p>
+        <table id="corrections"></table>
+      </div>
+    </section>
+
+    <section id="tab-runs" class="tab hidden">
+      <div class="card"><h2>Runs</h2><p class="muted">Every model call is saved here: the exact prompt, the answer, tokens, time and cost.</p><table id="runs"></table></div>
+      <div class="card hidden" id="run-detail"></div>
+    </section>
+
+    <section id="tab-evals" class="tab hidden">
+      <div class="card">
+        <h2>Evals</h2>
+        <p class="muted">Repeatable tests that give a number, so you can tell whether a change helped. The model in the header is the one being tested.</p>
+        <div class="evalrow"><div><b>Anonymizer</b><p class="muted small">Hides what it should on 15 tricky examples. No model needed.</p></div><button data-eval="anonymize">Run</button></div>
+        <div class="evalrow"><div><b>Fixed study</b><p class="muted small">Three fictional recruiter interviews. Are quotes real, citations valid, expected themes found?</p></div><button data-eval="synthesis">Run</button></div>
+        <div class="evalrow"><div><b>Your corrections</b><p class="muted small">Reruns what you corrected in this study and has a judge check the new output against your fix.</p>
+          <label class="small">Cases <select id="ev-split"><option value="test">Held-out tests</option><option value="lesson">Lessons</option><option value="all">All</option></select></label>
+          <label class="small"><input type="checkbox" id="ev-lessons" checked> Include lessons in the prompt</label>
+          <label class="small">Judge <select id="ev-judge"><option value="">Same as model</option><option value="anthropic">Claude</option><option value="ollama">Ollama</option><option value="scripts">No model (word similarity)</option></select></label></div>
+          <button data-eval="corrections">Run</button></div>
+        <div class="evalrow"><div><b>Compare: no model vs local vs Claude</b><p class="muted small">Runs the fixed study once per model you tick, on the same transcripts, and puts scores and outputs side by side. This shows what a model adds over plain scripts.</p>
+          <label class="small"><input type="checkbox" class="cmp" value="scripts" checked> No model (scripts)</label>
+          <label class="small"><input type="checkbox" class="cmp" value="ollama"> Local (Ollama)</label>
+          <label class="small"><input type="checkbox" class="cmp" value="anthropic:claude-haiku-5-5"> Claude Haiku</label>
+          <label class="small"><input type="checkbox" class="cmp" value="anthropic:claude-sonnet-5-5"> Claude Sonnet</label>
+          <label class="small"><input type="checkbox" class="cmp" value="anthropic:claude-opus-5-5"> Claude Opus</label></div>
+          <button data-eval="compare">Run</button></div>
+        <label class="small"><input type="checkbox" id="ev-judge-synth"> Also judge whether insights are backed by their quotes (uses the judge above)</label>
+      </div>
+      <div class="card"><h2>Results</h2><table id="eval-results"></table></div>
+      <div class="card hidden" id="eval-detail"></div>
+    </section>
+
+    <section id="tab-export" class="tab hidden">
+      <div class="card">
+        <h2>Export</h2>
+        <p><a id="export-link" href="#" download>Download a Markdown report</a> with themes, insights, opportunities, quotes and your corrections.</p>
+        <pre id="export-preview" class="transcript"></pre>
+      </div>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

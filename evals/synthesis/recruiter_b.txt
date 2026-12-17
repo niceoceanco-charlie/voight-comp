@@ -1,0 +1,6 @@
+Interviewer: What takes the most time in screening?
+Recruiter B: The volume. Since one-click apply took off we get triple the applications per req, and most don't meet the basic requirements.
+Recruiter B: I see the same AI-generated resume bullets over and over, with the job description pasted back to me. It makes the real people harder to find.
+Interviewer: What about following up with candidates?
+Recruiter B: I want to reply to everyone, but I'm waiting on hiring managers. They sit on feedback, and by the time they answer, the candidate thinks we ghosted them.
+Recruiter B: The ATS search is clunky. If I search for a skill it misses half the people who have it because they worded it differently.

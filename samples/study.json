@@ -1,0 +1,10 @@
+{
+  "name": "Demo: job seekers and screening software",
+  "context": "Fictional demo study. We interviewed people looking for jobs in 2026 about applying online, screening software and hearing back from employers. Everything in these transcripts is made up.",
+  "instructions": "Call the screening software an ATS. Keep the job seeker's point of view. Note when a problem comes from the employer's process rather than the software.",
+  "glossary": [
+    {"term": "ATS", "meaning": "Applicant tracking system, the software employers use to collect and screen applications.", "also_called": "applicant tracking system, Workday, Greenhouse", "not_to_be_confused_with": "a job board"},
+    {"term": "knockout question", "meaning": "A yes or no question on an application that rejects you automatically if you answer the wrong way.", "also_called": "screener, screening question", "not_to_be_confused_with": "an interview question"},
+    {"term": "ghosting", "meaning": "When an employer stops replying with no answer either way.", "also_called": "ghosted", "not_to_be_confused_with": "a rejection"}
+  ]
+}

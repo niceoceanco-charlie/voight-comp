@@ -1,0 +1,6 @@
+Interviewer: What does a normal week look like for you?
+Recruiter A: I carry fourteen reqs right now and each one gets three to five hundred applications in the first week. There is no way to read them all, so I review the first hundred and hope.
+Recruiter A: Half of the cover letters now read the same, because people use AI to write them. I can tell in two lines and it doesn't help anyone stand out.
+Interviewer: Why do candidates sometimes never hear back?
+Recruiter A: Honestly, it's usually because the hiring manager hasn't given me feedback. I can't send a no or a yes until they reply, and some take three weeks.
+Recruiter A: Our ATS makes it slow to send personal notes, so the default rejection email is what most people get, and only when I remember to close the req.

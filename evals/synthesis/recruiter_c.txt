@@ -1,0 +1,6 @@
+Interviewer: Tell me about your screening process.
+Recruiter C: I use the knockout questions in our ATS to cut the pile down, then I skim. The software is clunky and slow, every click loads a new page.
+Recruiter C: I've seen a lot more applications that were clearly written by AI. They're polished but generic, and they all say the same thing.
+Interviewer: What would help you reply faster?
+Recruiter C: Getting hiring managers to give feedback within two days. That one change would end most of what candidates call ghosting.
+Recruiter C: And fewer applications per req. When I have this many to get through, personal replies are the first thing to go.

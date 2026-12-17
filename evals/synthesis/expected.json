@@ -1,0 +1,16 @@
+{
+  "name": "Recruiters on screening (fixed eval set)",
+  "context": "Fictional eval set. Three in-house recruiters talk about screening applicants in 2026. Used to compare prompts, models and settings on the same input. Never edit these files once you start comparing runs, or old scores stop being comparable.",
+  "instructions": "Name themes in plain words. Keep the recruiter's point of view.",
+  "goal": "What slows recruiters down, and what would help them reply to candidates faster?",
+  "glossary": [
+    {"term": "req", "meaning": "A job requisition: one approved opening a recruiter is hiring for.", "also_called": "requisition, opening", "not_to_be_confused_with": "a requirement"},
+    {"term": "ATS", "meaning": "Applicant tracking system.", "also_called": "applicant tracking system", "not_to_be_confused_with": "a job board"}
+  ],
+  "expected_themes": [
+    {"name": "Too many applications to review", "keywords": ["volume", "too many", "applications", "pile", "overload", "workload"]},
+    {"name": "AI-written applications look the same", "keywords": ["ai", "generic", "same", "written", "copy"]},
+    {"name": "Slow hiring managers cause ghosting", "keywords": ["hiring manager", "feedback", "ghost", "wait", "slow", "reply"]},
+    {"name": "The ATS is clunky", "keywords": ["ats", "tool", "software", "system", "clunky"]}
+  ]
+}
