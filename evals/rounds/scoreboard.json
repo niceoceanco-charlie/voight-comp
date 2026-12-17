@@ -1,0 +1,322 @@
+[
+  {
+    "round": 1,
+    "at": "2026-12-17T03:20:24+00:00",
+    "commit": "9372967",
+    "change": "Baseline: no-model mode as of the compare build",
+    "testset": "fictional",
+    "spec": "scripts",
+    "specs": [
+      "scripts"
+    ],
+    "judge": "standin",
+    "judge_name": "Stand-in judge (rules, not a model)",
+    "judge_real": false,
+    "judge_fingerprint": "ac93386321",
+    "n_working": 4,
+    "n_held_out": 2,
+    "working": {
+      "scripts": {
+        "judge_average": 3.4,
+        "judge": {
+          "theme_support": 5,
+          "insight_support": 5,
+          "coverage": 5,
+          "specificity": 1,
+          "glossary_use": 1
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "held_out": {
+      "scripts": {
+        "judge_average": 3.6,
+        "judge": {
+          "theme_support": 5,
+          "insight_support": 5,
+          "coverage": 5,
+          "specificity": 1,
+          "glossary_use": 2
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "files": {
+      "working": "compare-models-20261217T032023-dcue.json",
+      "held_out": "compare-models-20261217T032024-ysql.json"
+    },
+    "cost_usd": 0.0,
+    "decision": "baseline",
+    "why": "First round with this judge: the starting point.",
+    "trust": {
+      "rounds": []
+    },
+    "trust_flag": "",
+    "patterns": [
+      {
+        "pattern": "filler words in theme name",
+        "count": 1
+      },
+      {
+        "pattern": "theme name is a word list",
+        "count": 1
+      },
+      {
+        "pattern": "template insight",
+        "count": 1
+      },
+      {
+        "pattern": "vague opportunity",
+        "count": 1
+      },
+      {
+        "pattern": "glossary term unused",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "round": 2,
+    "at": "2026-12-17T03:21:01+00:00",
+    "commit": "7c20c10",
+    "change": "Theme names: drop speech filler words; lead with a two-word phrase; join with 'and' instead of slashes",
+    "testset": "fictional",
+    "spec": "scripts",
+    "specs": [
+      "scripts"
+    ],
+    "judge": "standin",
+    "judge_name": "Stand-in judge (rules, not a model)",
+    "judge_real": false,
+    "judge_fingerprint": "ac93386321",
+    "n_working": 4,
+    "n_held_out": 2,
+    "working": {
+      "scripts": {
+        "judge_average": 4.0,
+        "judge": {
+          "theme_support": 5,
+          "insight_support": 5,
+          "coverage": 5,
+          "specificity": 4,
+          "glossary_use": 1
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "held_out": {
+      "scripts": {
+        "judge_average": 4.0,
+        "judge": {
+          "theme_support": 5,
+          "insight_support": 4,
+          "coverage": 5,
+          "specificity": 4,
+          "glossary_use": 2
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "files": {
+      "working": "compare-models-20261217T032101-nscn.json",
+      "held_out": "compare-models-20261217T032101-hzeh.json"
+    },
+    "cost_usd": 0.0,
+    "decision": "keep",
+    "why": "Working 3.40 to 4.00, held-out 3.60 to 4.00 (round 1).",
+    "trust": {
+      "rounds": []
+    },
+    "trust_flag": "",
+    "patterns": [
+      {
+        "pattern": "glossary term unused",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "round": 3,
+    "at": "2026-12-17T03:21:52+00:00",
+    "commit": "7404c34",
+    "change": "Judge v2 (stand-in rules): flags theme names glued from words that aren't side by side in the quotes. No app change; new baseline.",
+    "testset": "fictional",
+    "spec": "scripts",
+    "specs": [
+      "scripts"
+    ],
+    "judge": "standin",
+    "judge_name": "Stand-in judge (rules, not a model)",
+    "judge_real": false,
+    "judge_fingerprint": "2b5c6b30db",
+    "n_working": 4,
+    "n_held_out": 2,
+    "working": {
+      "scripts": {
+        "judge_average": 3.6,
+        "judge": {
+          "theme_support": 5,
+          "insight_support": 5,
+          "coverage": 5,
+          "specificity": 2,
+          "glossary_use": 1
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "held_out": {
+      "scripts": {
+        "judge_average": 3.8,
+        "judge": {
+          "theme_support": 5,
+          "insight_support": 4,
+          "coverage": 5,
+          "specificity": 3,
+          "glossary_use": 2
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "files": {
+      "working": "compare-models-20261217T032151-syft.json",
+      "held_out": "compare-models-20261217T032152-rmli.json"
+    },
+    "cost_usd": 0.0,
+    "decision": "baseline",
+    "why": "First round with this judge: the starting point.",
+    "trust": {
+      "rounds": []
+    },
+    "trust_flag": "",
+    "patterns": [
+      {
+        "pattern": "theme name not a phrase from its quotes",
+        "count": 1
+      },
+      {
+        "pattern": "template insight",
+        "count": 1
+      },
+      {
+        "pattern": "glossary term unused",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "round": 4,
+    "at": "2026-12-17T03:22:16+00:00",
+    "commit": "31e87e3",
+    "change": "Theme names: pick 1-4 word phrases said in the theme's quotes, ranked by the topic's word weights, instead of joining top keywords",
+    "testset": "fictional",
+    "spec": "scripts",
+    "specs": [
+      "scripts"
+    ],
+    "judge": "standin",
+    "judge_name": "Stand-in judge (rules, not a model)",
+    "judge_real": false,
+    "judge_fingerprint": "2b5c6b30db",
+    "n_working": 4,
+    "n_held_out": 2,
+    "working": {
+      "scripts": {
+        "judge_average": 3.6,
+        "judge": {
+          "theme_support": 5,
+          "insight_support": 5,
+          "coverage": 5,
+          "specificity": 2,
+          "glossary_use": 1
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "held_out": {
+      "scripts": {
+        "judge_average": 3.6,
+        "judge": {
+          "theme_support": 5,
+          "insight_support": 4,
+          "coverage": 5,
+          "specificity": 2,
+          "glossary_use": 2
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "files": {
+      "working": "compare-models-20261217T032215-abaj.json",
+      "held_out": "compare-models-20261217T032216-eqtb.json"
+    },
+    "cost_usd": 0.0,
+    "decision": "revert",
+    "why": "Working didn't go up: 3.60 to 3.60 (round 3).",
+    "trust": {
+      "rounds": []
+    },
+    "trust_flag": "",
+    "patterns": [
+      {
+        "pattern": "template insight",
+        "count": 1
+      },
+      {
+        "pattern": "vague opportunity",
+        "count": 1
+      },
+      {
+        "pattern": "glossary term unused",
+        "count": 1
+      }
+    ]
+  }
+]
