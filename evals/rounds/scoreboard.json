@@ -897,5 +897,93 @@
         "count": 1
       }
     ]
+  },
+  {
+    "round": 12,
+    "at": "2026-12-17T06:44:49+00:00",
+    "commit": "9ff6b2e",
+    "change": "Re-baseline on all 8 episodes",
+    "testset": "podcasts",
+    "spec": "scripts",
+    "specs": [
+      "scripts"
+    ],
+    "judge": "anthropic:claude-fable-5-2",
+    "judge_name": "Claude Fable 5.2",
+    "judge_real": true,
+    "judge_fingerprint": "fdabf7ae73",
+    "n_working": 5,
+    "n_held_out": 3,
+    "working": {
+      "scripts": {
+        "judge_average": 1.8,
+        "judge": {
+          "theme_support": 2,
+          "insight_support": 1,
+          "coverage": 2,
+          "specificity": 2,
+          "glossary_use": 2
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 0.475
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "held_out": {
+      "scripts": {
+        "judge_average": 1.8,
+        "judge": {
+          "theme_support": 2,
+          "insight_support": 1,
+          "coverage": 2,
+          "specificity": 2,
+          "glossary_use": 2
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 0.7083
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "files": {
+      "working": "compare-models-20261217T064431-ligg.json",
+      "held_out": "compare-models-20261217T064442-mpjj.json"
+    },
+    "cost_usd": 0.3404,
+    "decision": "revert",
+    "why": "Working didn't go up: 1.80 to 1.80 (round 10).",
+    "trust": {
+      "rounds": []
+    },
+    "trust_flag": "",
+    "patterns": [
+      {
+        "pattern": "low theme support",
+        "count": 1
+      },
+      {
+        "pattern": "low insight support",
+        "count": 1
+      },
+      {
+        "pattern": "low coverage",
+        "count": 1
+      },
+      {
+        "pattern": "low specificity",
+        "count": 1
+      },
+      {
+        "pattern": "low glossary use",
+        "count": 1
+      }
+    ]
   }
 ]
