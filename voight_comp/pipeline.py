@@ -117,6 +117,38 @@ def add_custom_term(study_id: int, term: str, action: str, label: str = "OTHER")
         detect_redactions(tid)
 
 
+def hide_everywhere(study_id: int, term: str, label: str = "PERSON") -> list[str]:
+    """Hide one word in every source of a study where it appears, without undoing anyone's approval: the only change
+    is that more is hidden. Returns the titles that changed."""
+    term = term.strip()
+    pattern = anon._pattern_for(term, label)
+    changed = []
+    with db.session() as conn:
+        if not db.row(conn, "SELECT id FROM custom_terms WHERE study_id = ? AND lower(term) = lower(?) AND action = "
+                            "'redact'", (study_id, term)):
+            db.insert(conn, "custom_terms", {"study_id": study_id, "term": term, "action": "redact", "label": label})
+        for t in db.rows(conn, "SELECT id, title, raw_text, anon_text FROM transcripts WHERE study_id = ?", (study_id,)):
+            hits = len(pattern.findall(t["raw_text"]))
+            if not hits:
+                continue
+            rows = db.rows(conn, "SELECT * FROM redactions WHERE transcript_id = ?", (t["id"],))
+            same = [r for r in rows if r["original"].lower() == term.lower()]
+            if same:
+                conn.execute("UPDATE redactions SET enabled = 1 WHERE transcript_id = ? AND lower(original) = lower(?)",
+                             (t["id"], term))
+            else:
+                nums = [int(m.group(1)) for r in rows for m in [re.match(rf"\[{label}_(\d+)\]$", r["token"])] if m]
+                db.insert(conn, "redactions", {"transcript_id": t["id"], "original": term, "label": label,
+                                               "token": f"[{label}_{max(nums, default=0) + 1}]", "detector": "custom",
+                                               "count": hits, "enabled": 1})
+            rows = db.rows(conn, "SELECT * FROM redactions WHERE transcript_id = ?", (t["id"],))
+            text = anon.apply(t["raw_text"], rows)
+            if text != t["anon_text"]:
+                db.update(conn, "transcripts", t["id"], {"anon_text": text})
+                changed.append(t["title"])
+    return changed
+
+
 def approve(transcript_id: int) -> None:
     with db.session() as conn:
         t = db.row(conn, "SELECT media_status FROM transcripts WHERE id = ?", (transcript_id,))

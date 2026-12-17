@@ -263,3 +263,23 @@ def test_guard_lists_every_source_at_once(tmp_path, monkeypatch):
         except pipeline.NotApproved as e:
             msg = str(e)
     assert "'02'" in msg and "'04'" in msg and "Dana Reyes" in msg and "Chad Sowash" in msg
+
+
+def test_hide_everywhere_keeps_approval_and_clears_the_stop(tmp_path, monkeypatch):
+    monkeypatch.setenv("VOIGHT_DATA_DIR", str(tmp_path))
+    from voight_comp import db, pipeline
+    db.init()
+    sid = pipeline.create_study("hide all", "interviews", "", "")
+    a = pipeline.add_file(sid, "04.txt", b"Host: Chad Sowash here.\n")
+    b = pipeline.add_file(sid, "05.txt", b"Host: Chad said it, and chad agreed. Chad's point stands.\n")
+    with db.session() as c:  # as on his Mac: 05 had Chad unticked
+        c.execute("UPDATE redactions SET enabled = 0 WHERE transcript_id = ?", (b,))
+    for t in (a, b):
+        pipeline.apply_redactions(t); pipeline.approve(t)
+    changed = pipeline.hide_everywhere(sid, "Chad")
+    assert "05" in changed
+    with db.session() as c:
+        texts = [db.row(c, "SELECT anon_text, anon_status FROM transcripts WHERE id=?", (t,)) for t in (a, b)]
+        assert all(t["anon_status"] == "approved" for t in texts)
+        assert all("chad" not in t["anon_text"].lower() for t in texts)
+        pipeline.guard(c, [a, b], "system\n" + "\n".join(t["anon_text"] for t in texts))
