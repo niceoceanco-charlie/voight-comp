@@ -318,5 +318,77 @@
         "count": 1
       }
     ]
+  },
+  {
+    "round": 5,
+    "at": "2026-12-17T03:22:42+00:00",
+    "commit": "ebd62f7",
+    "change": "Theme names from phrases said in the quotes (round 4 again), skipping capitalized names; opportunities built from the theme phrase and its quotes' tone instead of one keyword",
+    "testset": "fictional",
+    "spec": "scripts",
+    "specs": [
+      "scripts"
+    ],
+    "judge": "standin",
+    "judge_name": "Stand-in judge (rules, not a model)",
+    "judge_real": false,
+    "judge_fingerprint": "2b5c6b30db",
+    "n_working": 4,
+    "n_held_out": 2,
+    "working": {
+      "scripts": {
+        "judge_average": 4.0,
+        "judge": {
+          "theme_support": 5,
+          "insight_support": 5,
+          "coverage": 5,
+          "specificity": 4,
+          "glossary_use": 1
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "held_out": {
+      "scripts": {
+        "judge_average": 3.6,
+        "judge": {
+          "theme_support": 5,
+          "insight_support": 4,
+          "coverage": 5,
+          "specificity": 2,
+          "glossary_use": 2
+        },
+        "checks": {
+          "quotes_word_for_word": 1.0,
+          "themes_with_2_quotes": 1.0,
+          "citation_validity": 1.0,
+          "evidence_coverage": 1.0
+        },
+        "cost_usd": 0.0
+      }
+    },
+    "files": {
+      "working": "compare-models-20261217T032241-rwmc.json",
+      "held_out": "compare-models-20261217T032242-gacv.json"
+    },
+    "cost_usd": 0.0,
+    "decision": "revert",
+    "why": "Held-out dropped: 3.80 to 3.60, so the change only fits the working set.",
+    "trust": {
+      "rounds": []
+    },
+    "trust_flag": "",
+    "patterns": [
+      {
+        "pattern": "glossary term unused",
+        "count": 1
+      }
+    ]
   }
 ]
