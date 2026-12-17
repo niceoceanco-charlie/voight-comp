@@ -238,3 +238,10 @@ def test_ordinary_words_are_not_people_and_the_guard_says_untick(tmp_path, monke
         except pipeline.NotApproved as e:
             msg = str(e)
     assert "ordinary word" in msg and "Open '02'" in msg and "Never hide it" in msg and "Hide it everywhere" not in msg
+
+
+def test_a_name_run_into_an_ordinary_word_keeps_only_the_name():
+    from voight_comp import anonymize as anon
+    ents = {e.original: e for e in anon.detect("Host: Thanks, Matt Alder Quite. Tracy Stdic It\u2019s good to talk.\n")}
+    assert all("Quite" not in o and "It\u2019s" not in o for o in ents)
+    assert all("Quite" not in e.aliases and "It\u2019s" not in e.aliases for e in ents.values())

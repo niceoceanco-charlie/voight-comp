@@ -131,6 +131,13 @@ def detect(text: str, keep: list[str] | None = None, redact: list[tuple[str, str
 
     def add(original: str, label: str, detector: str) -> None:
         original = original.strip() if detector == "regex" else _clean(original)
+        if detector in ("ner", "speaker"):  # "Matt Alder Quite" -> "Matt Alder", "It’s Tracy" -> "Tracy"
+            words = original.split()
+            while len(words) > 1 and looks_common(words[-1]):
+                words.pop()
+            while len(words) > 1 and looks_common(words[0]):
+                words.pop(0)
+            original = " ".join(words)
         key = _norm(original)
         if len(key) < 2 or key in NEVER_ENTITY or _kept(key, keep_set):
             return
@@ -164,7 +171,8 @@ def detect(text: str, keep: list[str] | None = None, redact: list[tuple[str, str
         for part in ent.original.split():
             part = _clean(part)
             key = _norm(part)
-            if len(part) < 3 or not part[0].isupper() or key in NEVER_ENTITY or _kept(key, keep_set):
+            if (len(part) < 3 or not part[0].isupper() or key in NEVER_ENTITY or _kept(key, keep_set)
+                    or looks_common(part)):
                 continue
             other = found.get(key)
             if other is not None and other.label == "PERSON" and " " not in other.original:
