@@ -101,14 +101,24 @@ def main(argv: list[str] | None = None) -> None:
             from . import podcast_fetch
 
             name = args.testset or loop.settings()["testset"]
-            total = 0
+            from . import compare
+
+            total, by_split, failed = 0, {"working": 0, "held_out": 0}, 0
             for r in podcast_fetch.fetch_all(loop.testset(name)):
                 if r.get("error"):
+                    failed += 1
                     print(f"  FAILED  {r['title']}: {r['error']}")
                 else:
                     total += r["chars"]
+                    by_split[r["split"]] = by_split.get(r["split"], 0) + r["chars"]
                     print(f"  {r['chars']:>6,} characters  {r['split']:<8}  {r['title']}  ({r['how']})")
             print(f"Saved to data/podcasts/ (git ignores it). {total:,} characters in all.")
+            cfg = loop.settings()
+            est = sum(compare.estimate_cost(c, cfg["specs"], cfg["judge"]) for c in by_split.values() if c)
+            print(f"One round on this set with the {cfg['judge']} judge: about ${est:.2f} (estimate, nothing spent).")
+            if not failed:
+                loop.study_for(name)
+                print(f"Added to the study 'Loop test set: {name}'. Approve each one on its Review screen before a round.")
         elif args.action == "round":
             r = loop.run_round(args.change, args.judge, None, args.testset)
             spec = r["spec"]
