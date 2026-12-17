@@ -182,21 +182,17 @@ def synthesize(user: str) -> dict:
                     picked.append(w)
                 if len(picked) == 3:
                     break
-            # Lead with the strongest two-word phrase, if one ranks near the top: "knockout questions" says
-            # more than "knockout".
-            phrase = next((w for w in order[:8] if " " in w), None)
-            if phrase:
-                picked = [phrase] + [w for w in picked if w not in phrase and phrase.find(w) < 0][:2]
             topics.append(picked)
         assign = weights.argmax(axis=1)
+        weight_of = [{words[i]: c for i, c in enumerate(comp) if " " not in words[i]} for comp in model.components_]
     except ValueError:
-        topics, assign = [["general"]], [0] * len(hl)
+        topics, assign, weight_of = [["general"]], [0] * len(hl), [{}]
     themes, insights, opps = [], [], []
     for t, top_words in enumerate(topics):
         members = [hl[i] for i in range(len(hl)) if assign[i] == t]
         if not members:
             continue
-        name = _theme_name(top_words)
+        name = _theme_name(top_words, [q for _, _, q in members], weight_of[t])
         ids = [h for h, _, _ in members]
         sources = sorted({src for _, src, _ in members})
         themes.append({"name": name.capitalize(), "description": f"Quotes that share the words: {', '.join(top_words)}.",
@@ -205,19 +201,65 @@ def synthesize(user: str) -> dict:
                          "why_it_matters": "Counted, not interpreted: no model was used.",
                          "confidence": "high" if len(sources) >= 3 else "medium" if len(sources) == 2 else "low",
                          "theme": name.capitalize(), "highlight_ids": ids[:6]})
-        opps.append({"how_might_we": f"How might we address {top_words[0]}?",
-                     "description": "Template only: no model was used.", "insight_numbers": [len(insights)],
+        feel = [sentiment(q)[0] for _, _, q in members]
+        if feel.count("negative") >= max(1, len(feel) // 3):
+            hmw = f"How might we take the pain out of {name.lower()}?"
+        else:
+            hmw = f"How might we build on {name.lower()}?"
+        opps.append({"how_might_we": hmw,
+                     "description": "Built from the theme's own phrases and its quotes' tone; no model was used.", "insight_numbers": [len(insights)],
                      "impact": "medium"})
     return {"themes": themes, "insights": insights, "opportunities": opps}
 
 
-def _theme_name(top_words: list[str]) -> str:
-    """A readable name from the topic's top terms: "Knockout questions and rejection", not "knockout / rejection"."""
+def _phrases(quote: str, stop: set[str], max_len: int = 4) -> set[str]:
+    """Runs of 1 to 4 words, as said, that start and end on a word that carries meaning."""
+    raw = re.findall(r"[A-Za-z][A-Za-z'-]*", TOKEN.sub(" ", quote))
+    # Skip names: a Capitalized word that doesn't start the sentence is likely a person, company or place the
+    # anonymizer missed, and a theme name would repeat it on every screen.
+    proper = {w.lower() for k, w in enumerate(raw) if k and w[0].isupper() and not w.isupper() and w != "I"}
+    toks = [w.lower() for w in raw]
+    out = set()
+    for i in range(len(toks)):
+        for j in range(i + 1, min(len(toks), i + max_len) + 1):
+            span = toks[i:j]
+            if span[0] in stop or span[-1] in stop or len(span[0]) < 3 or len(span[-1]) < 3 or proper & set(span):
+                continue
+            out.add(" ".join(span))
+    return out
+
+
+def _theme_name(top_words: list[str], quotes: list[str] | None = None, weight: dict | None = None) -> str:
+    """Name a theme with phrases people actually said, ranked by how much they carry the topic's words:
+    "Knockout questions and rejection email", not "worst knockout / questions"."""
     if not top_words:
         return "General"
-    if len(top_words) == 1:
-        return top_words[0]
-    return f"{top_words[0]} and {top_words[1]}"
+    if quotes and weight:
+        stop = set(_stop_words())
+
+        def score(ph: str) -> float:
+            ws = ph.split()
+            content = [w for w in ws if w not in stop]
+            base = sum(weight.get(w, 0.0) for w in content)
+            return base * (1.0 if len(content) >= 2 else 0.6) / (1 + 0.2 * (len(ws) - len(content)))
+
+        cands = set().union(*(_phrases(q, stop) for q in quotes))
+        # A phrase counts only if two or more of the theme's quotes, or its top words, back it.
+        ranked = sorted(cands, key=lambda ph: (-score(ph), ph))
+        picked: list[str] = []
+        for ph in ranked:
+            if score(ph) <= 0:
+                break
+            if picked and set(ph.split()) & set(" ".join(picked).split()):
+                continue
+            picked.append(ph)
+            if len(picked) == 2:
+                break
+        if picked:
+            if len(picked) == 2 and score(picked[1]) < 0.35 * score(picked[0]):
+                picked = picked[:1]
+            return " and ".join(picked)
+    return top_words[0] if len(top_words) == 1 else f"{top_words[0]} and {top_words[1]}"
 
 
 def _similarity(a: str, b: str) -> float:
